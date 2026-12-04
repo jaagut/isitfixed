@@ -17,7 +17,20 @@ from .main import STALL_AFTER
 from .security import SecurityHeaders
 from .stats import REFRESH_KINDS, WINDOWS
 
-SOURCES = ("record", "rhel", "sles", "ubuntu", "debian", "alpine", "arch", "tmds-agents", "tmds-ksp")
+SOURCES = (
+    "record",
+    "rhel",
+    "sles",
+    "ubuntu",
+    "debian",
+    "alpine",
+    "arch",
+    "alma",
+    "rocky",
+    "oracle",
+    "tmds-agents",
+    "tmds-ksp",
+)
 STYLESHEET = Path(__file__).with_name("admin.css")
 
 
@@ -199,6 +212,9 @@ SOURCE_LABELS = {
     "debian": "Debian",
     "alpine": "Alpine",
     "arch": "Arch Linux",
+    "alma": "AlmaLinux",
+    "rocky": "Rocky Linux",
+    "oracle": "Oracle Linux",
     "tmds-agents": "TMDS agents",
     "tmds-ksp": "TMDS KSP",
 }

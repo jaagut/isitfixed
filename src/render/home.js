@@ -20,7 +20,7 @@ function howItWorks(tmdsOn) {
   const steps = [
     [
       'Open a case',
-      'One CVE, checked against Red Hat, SUSE, Debian, Ubuntu, Alpine, Arch Linux and Microsoft sources.',
+      'One CVE, checked against Red Hat, SUSE, Debian, Ubuntu, Alpine, Arch Linux, AlmaLinux, Rocky Linux, Oracle and Microsoft sources.',
     ],
     [
       'See what to do',

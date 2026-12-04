@@ -4,16 +4,19 @@ These marks identify the vendor whose public data is shown. They are used for id
 do not imply affiliation or endorsement. Trademarks remain with their respective owners; see
 [docs/trademarks.md](../../docs/trademarks.md).
 
-| File              | Source                                                       | License |
-| ----------------- | ------------------------------------------------------------ | ------- |
-| `redhat.svg`      | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
-| `debian.svg`      | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
-| `suse.svg`        | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
-| `ubuntu.svg`      | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
-| `alpinelinux.svg` | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
-| `archlinux.svg`   | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
-| `trendmicro.svg`  | [Simple Icons](https://simpleicons.org/)                     | CC0 1.0 |
-| `windows.svg`     | Drawn for this project from the standard four-pane geometry  | MIT     |
+| File              | Source                                                                                                                                         | License      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `redhat.svg`      | [Simple Icons](https://github.com/simple-icons/simple-icons)                                                                                   | CC0 1.0      |
+| `debian.svg`      | [Simple Icons](https://github.com/simple-icons/simple-icons)                                                                                   | CC0 1.0      |
+| `suse.svg`        | [Simple Icons](https://github.com/simple-icons/simple-icons)                                                                                   | CC0 1.0      |
+| `ubuntu.svg`      | [Simple Icons](https://github.com/simple-icons/simple-icons)                                                                                   | CC0 1.0      |
+| `alpinelinux.svg` | [Simple Icons](https://github.com/simple-icons/simple-icons)                                                                                   | CC0 1.0      |
+| `archlinux.svg`   | [Simple Icons](https://github.com/simple-icons/simple-icons)                                                                                   | CC0 1.0      |
+| `trendmicro.svg`  | [Simple Icons](https://simpleicons.org/)                                                                                                       | CC0 1.0      |
+| `windows.svg`     | Drawn for this project from the standard four-pane geometry                                                                                    | MIT          |
+| `almalinux.svg`   | [Simple Icons](https://github.com/simple-icons/simple-icons)                                                                                   | CC0 1.0      |
+| `rockylinux.svg`  | [Simple Icons](https://github.com/simple-icons/simple-icons), from [Rocky Linux branding](https://github.com/rocky-linux/branding); recoloured | CC BY-SA 4.0 |
+| `oracle.svg`      | Drawn for this project from Oracle's rounded-rectangle mark                                                                                    | MIT          |
 
-The Simple Icons CC0 license covers the SVG files, not the trademarks they depict. All logos are served locally; none
+The Simple Icons licenses cover the SVG files, not the trademarks they depict. All logos are served locally; none
 are loaded from third-party sites.

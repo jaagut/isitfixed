@@ -3,8 +3,19 @@
 import json
 from pathlib import Path
 
-from backend.feedindex import debian_index
-from backend.providers import arch, arch_evidence, csaf, debian, debian_codes, debian_evidence, ubuntu, ubuntu_note
+from backend.feedindex import almalinux_index, debian_index
+from backend.providers import (
+    almalinux_evidence,
+    arch,
+    arch_evidence,
+    csaf,
+    debian,
+    debian_codes,
+    debian_evidence,
+    rocky,
+    ubuntu,
+    ubuntu_note,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -135,3 +146,59 @@ def test_arch_testing_fix_is_not_released():
     rows = arch_evidence([[["openssl"], "Testing", "3.5.1-1", []], [["zlib"], "Fixed", None, []]])
     assert [(e["status"], e["fix"]) for e in rows] == [("affected", []), ("unknown", [])]
     assert rows[0]["note"] == "Fix 3.5.1-1 in testing; not yet released"
+
+
+def test_oracle_vex_lists_fixed_builds_with_errata_and_not_affected_releases():
+    rows, metadata = csaf(load("oracle-cve-2024-6387.json"), "CVE-2024-6387", "oracle")
+    # One entry per build, not per binary package; the release name is not the package.
+    assert [(e["name"], e["status"], e["links"]) for e in rows["oracle9"]] == [
+        ("openssh-0:8.7p1-38.0.2.el9", "fixed", ["https://linux.oracle.com/errata/ELSA-2024-12468.html"]),
+        ("openssh-0:8.7p1-38.0.2.el9_4.1", "fixed", ["https://linux.oracle.com/errata/ELSA-2024-4312.html"]),
+    ]
+    assert rows["oracle9"][0]["source"] == "Oracle VEX"
+    assert [(e["name"], e["status"]) for e in rows["oracle8"]] == [("openssh", "unaffected")]
+    assert rows["oracle10"][0]["status"] == "unaffected"
+    assert metadata == {"sourceUpdated": "2026-11-24T02:10:37Z"}
+
+
+def test_rocky_advisories_give_fixed_source_builds_per_release():
+    rows = rocky(load("rocky-cve-2025-49794.json"), "CVE-2025-49794")
+    assert {
+        product: [(e["name"], e["status"], e["fix"], e["links"]) for e in items] for product, items in rows.items()
+    } == {
+        "rocky8": [
+            ("libxml2", "fixed", ["libxml2-0:2.9.7-21.el8_10.1"], ["https://errata.rockylinux.org/RLSA-2025:10698"])
+        ],
+        "rocky9": [
+            ("libxml2", "fixed", ["libxml2-0:2.9.13-10.el9_6"], ["https://errata.rockylinux.org/RLSA-2025:10699"])
+        ],
+        "rocky10": [
+            ("libxml2", "fixed", ["libxml2-0:2.12.5-7.el10_0"], ["https://errata.rockylinux.org/RLSA-2025:10630"])
+        ],
+    }
+    # Advisories only record fixes: an advisory for another CVE is no evidence.
+    assert rocky(load("rocky-cve-2025-49794.json"), "CVE-2025-0001") == {"rocky8": [], "rocky9": [], "rocky10": []}
+
+
+def test_almalinux_errata_give_fixed_source_builds_per_release():
+    index = almalinux_index(load("almalinux-9-errata.json"))
+    assert index["CVE-2025-49794"] == [["ALSA-2025:10699", "libxml2", "libxml2-2.9.13-10.el9_6"]]
+    [item] = almalinux_evidence(index["CVE-2024-6387"], 9)
+    assert (item["name"], item["status"], item["fix"], item["links"]) == (
+        "openssh",
+        "fixed",
+        ["openssh-8.7p1-38.el9_4.1"],
+        ["https://errata.almalinux.org/9/ALSA-2024-4312.html"],
+    )
+    assert item["source"] == "AlmaLinux errata"
+    module = {
+        "updateinfo_id": "ALSA-2024:0001",
+        "references": [{"type": "cve", "id": "CVE-2024-1"}],
+        "pkglist": {
+            "module": {"name": "nodejs", "stream": "20"},
+            "packages": [{"src": "nodejs-20.11.1-1.module_el8.9.0+3775+d8460d29.src.rpm"}],
+        },
+    }
+    assert almalinux_index([module]) == {
+        "CVE-2024-1": [["ALSA-2024:0001", "nodejs", "nodejs-20.11.1-1.module_el8.9.0+3775+d8460d29 (nodejs:20)"]]
+    }

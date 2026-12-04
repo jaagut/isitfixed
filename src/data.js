@@ -6,6 +6,9 @@ export const VENDORS = [
   { id: 'ubuntu', name: 'Ubuntu', vendor: 'Canonical', logo: 'ubuntu' },
   { id: 'alpine', name: 'Alpine Linux', vendor: 'Alpine', logo: 'alpinelinux' },
   { id: 'arch', name: 'Arch Linux', vendor: 'Arch Linux', logo: 'archlinux' },
+  { id: 'alma', name: 'AlmaLinux', vendor: 'AlmaLinux', logo: 'almalinux' },
+  { id: 'rocky', name: 'Rocky Linux', vendor: 'Rocky Linux', logo: 'rockylinux' },
+  { id: 'oracle', name: 'Oracle Linux', vendor: 'Oracle', logo: 'oracle' },
 ];
 const DEFENDER = /malware protection engine|microsoft defender|antimalware platform/i;
 export const PRODUCTS = [
@@ -80,6 +83,20 @@ export const PRODUCTS = [
     vendor: 'Arch Linux',
     match: /\barch linux\b/i,
   },
+  ...[
+    ['alma', 'AlmaLinux', 'AlmaLinux', 'almalinux(?: os)?'],
+    ['rocky', 'Rocky Linux', 'Rocky Linux', 'rocky linux'],
+    ['oracle', 'Oracle Linux', 'Oracle', 'oracle linux'],
+  ].flatMap(([family, name, vendor, pattern]) =>
+    [8, 9, 10].map((v) => ({
+      id: `${family}${v}`,
+      family,
+      name: `${name} ${v}`,
+      version: String(v),
+      vendor,
+      match: new RegExp(`\\b${pattern} ${v}\\b`, 'i'),
+    })),
+  ),
 ];
 export function migrateProducts(ids) {
   return [
@@ -115,6 +132,7 @@ export function vendorURL(product, id) {
   if (product.family === 'ubuntu') return `https://ubuntu.com/security/${id}`;
   if (product.family === 'alpine') return `https://security.alpinelinux.org/vuln/${id}`;
   if (product.family === 'arch') return `https://security.archlinux.org/${id}`;
+  if (product.family === 'oracle') return `https://linux.oracle.com/cve/${id}.html`;
   return `https://www.cve.org/CVERecord?id=${id}`;
 }
 // Records without a CNA title use the description's first sentence, kept short.

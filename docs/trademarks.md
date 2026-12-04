@@ -7,6 +7,9 @@ vendors whose public data it displays.
 - SUSE and SUSE Linux Enterprise Server are trademarks of SUSE LLC.
 - Ubuntu and Canonical are trademarks of Canonical Ltd.
 - Debian is a trademark of Software in the Public Interest, Inc.
+- Oracle and Oracle Linux are trademarks of Oracle and/or its affiliates.
+- AlmaLinux is a trademark of the AlmaLinux OS Foundation.
+- Rocky Linux is a trademark of the Rocky Enterprise Software Foundation.
 - Microsoft and Windows are trademarks of the Microsoft group of companies.
 - Trend Micro and Deep Security are trademarks of Trend Micro Incorporated.
 - CVE is a trademark of the CVE Program; the registered trademark is held by The MITRE Corporation.
@@ -25,6 +28,6 @@ issue or contact the maintainer.
 
 ## Vendor data
 
-Data shown in Is It Fixed comes from the vendors' public security feeds and is subject to their terms. Red Hat and SUSE
+Data shown in Is It Fixed comes from the vendors' public security feeds and is subject to their terms. Red Hat, SUSE and Oracle
 publish their CSAF/VEX documents under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); Is It Fixed normalizes
 those documents and links to the original source in every case. See the README section "Sources and licenses".

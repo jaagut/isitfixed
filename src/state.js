@@ -3,7 +3,7 @@ import { CVSS_VERSIONS, PRODUCTS, migrateProducts, validId } from './data.js';
 import { validTheme } from './cases.js';
 
 // Bump to show the first-visit disclaimer again after its text changes.
-export const DISCLAIMER_VERSION = '2026-11-18';
+export const DISCLAIMER_VERSION = '2026-12-04';
 // Open cases are watched by the server (MAX_WATCHES_PER_WORKSPACE); archived ones are not.
 export const MAX_OPEN_CASES = 200;
 export const MAX_CASES = 1000;

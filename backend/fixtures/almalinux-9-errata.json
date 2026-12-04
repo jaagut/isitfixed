@@ -1,0 +1,112 @@
+[
+ {
+  "updateinfo_id": "ALSA-2024:4312",
+  "issued_date": {
+   "$date": 1719964800000
+  },
+  "title": "Important: openssh security update",
+  "type": "security",
+  "severity": "Important",
+  "pkglist": {
+   "name": "almalinux-9-for-aarch64-appstream-rpms__9_4_default",
+   "shortname": "almalinux-9-for-aarch64-appstream-rpms__9_4_default",
+   "packages": [
+    {
+     "src": "openssh-8.7p1-38.el9_4.1.src.rpm",
+     "name": "openssh-server",
+     "epoch": "0",
+     "version": "8.7p1",
+     "release": "38.el9_4.1",
+     "arch": "x86_64",
+     "filename": "openssh-server-8.7p1-38.el9_4.1.x86_64.rpm",
+     "reboot_suggested": 0
+    },
+    {
+     "src": "openssh-8.7p1-38.el9_4.1.src.rpm",
+     "name": "openssh",
+     "epoch": "0",
+     "version": "8.7p1",
+     "release": "38.el9_4.1",
+     "arch": "x86_64",
+     "filename": "openssh-8.7p1-38.el9_4.1.x86_64.rpm",
+     "reboot_suggested": 0
+    }
+   ]
+  },
+  "references": [
+   {
+    "href": "https://access.redhat.com/security/cve/CVE-2024-6387",
+    "type": "cve",
+    "id": "CVE-2024-6387",
+    "title": "CVE-2024-6387"
+   },
+   {
+    "href": "https://errata.almalinux.org/9/ALSA-2024-4312.html",
+    "type": "self",
+    "id": "ALSA-2024:4312",
+    "title": "ALSA-2024:4312"
+   }
+  ]
+ },
+ {
+  "updateinfo_id": "ALSA-2025:10699",
+  "issued_date": {
+   "$date": 1752019200000
+  },
+  "title": "Important: libxml2 security update",
+  "type": "security",
+  "severity": "Important",
+  "pkglist": {
+   "name": "almalinux-9-for-aarch64-appstream-rpms__9_6_default",
+   "shortname": "almalinux-9-for-aarch64-appstream-rpms__9_6_default",
+   "packages": [
+    {
+     "src": "libxml2-2.9.13-10.el9_6.src.rpm",
+     "name": "libxml2",
+     "epoch": "0",
+     "version": "2.9.13",
+     "release": "10.el9_6",
+     "arch": "x86_64",
+     "filename": "libxml2-2.9.13-10.el9_6.x86_64.rpm",
+     "reboot_suggested": 0
+    },
+    {
+     "src": "libxml2-2.9.13-10.el9_6.src.rpm",
+     "name": "libxml2-devel",
+     "epoch": "0",
+     "version": "2.9.13",
+     "release": "10.el9_6",
+     "arch": "x86_64",
+     "filename": "libxml2-devel-2.9.13-10.el9_6.x86_64.rpm",
+     "reboot_suggested": 0
+    }
+   ]
+  },
+  "references": [
+   {
+    "href": "https://access.redhat.com/security/cve/CVE-2025-49794",
+    "type": "cve",
+    "id": "CVE-2025-49794",
+    "title": "CVE-2025-49794"
+   },
+   {
+    "href": "https://access.redhat.com/security/cve/CVE-2025-49796",
+    "type": "cve",
+    "id": "CVE-2025-49796",
+    "title": "CVE-2025-49796"
+   },
+   {
+    "href": "https://access.redhat.com/security/cve/CVE-2025-6021",
+    "type": "cve",
+    "id": "CVE-2025-6021",
+    "title": "CVE-2025-6021"
+   },
+   {
+    "href": "https://errata.almalinux.org/9/ALSA-2025-10699.html",
+    "type": "self",
+    "id": "ALSA-2025:10699",
+    "title": "ALSA-2025:10699"
+   }
+  ]
+ }
+]

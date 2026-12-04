@@ -317,5 +317,8 @@ test('defaults select the newest release of every OS', () => {
     'ubuntu2604',
     'alpine324',
     'arch',
+    'alma10',
+    'rocky10',
+    'oracle10',
   ]);
 });
