@@ -46,8 +46,12 @@ The body also carries `version` (from `pyproject.toml`) and `commit`, the full G
 
 `families` is a comma-separated subset of `rhel`, `sles`, `debian`, `ubuntu`, `alpine` and `arch`; an empty selection still
 returns the CVE record. The response contains the CVE record, normalized `vendorData.evidence`, per-source URLs, fetch
-timestamps and errors, and cache metadata (`watched`, `expiresAt`, `lastAttempt`, `retentionDays`, `refreshAfter`).
-This endpoint alone does not register a watch.
+timestamps and errors, and cache metadata (`watched`, `expiresAt`, `lastAttempt`, `retentionDays`, `refreshAfter`,
+`nextRefresh`). This endpoint alone does not register a watch.
+
+`nextRefresh` is when the background worker's next scheduled refresh of a watched case is due (`null` when the case is
+not watched); the worker picks it up within a few minutes. The browser re-checks the case from the cache shortly
+after.
 
 - `refresh=true` forces an upstream refresh. It is rejected with `403` unless the server sets `MANUAL_REFRESH=true`.
 - The response arrives within 180 seconds, including any wait for a refresh already in progress. On that deadline the

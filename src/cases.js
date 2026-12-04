@@ -1,3 +1,5 @@
+import { HOUR } from './util.js';
+
 export function hasCaseUpdate(state, c) {
   return Boolean(c.hasUpdate || state.activity.some((a) => a.id === c.id && a.unread));
 }
@@ -23,3 +25,23 @@ export function sortedCases(state) {
 // Appearance setting: 'system' follows the OS; unknown values fall back to it.
 export const THEMES = ['system', 'light', 'dark'];
 export const validTheme = (theme) => (THEMES.includes(theme) ? theme : 'system');
+
+// Automatic re-checks read the server cache a few minutes after the server's scheduled refresh of a case
+// (`cache.nextRefresh`), so its changes show up without a reload. Without a usable schedule, or after a failed
+// re-check, they fall back to hourly.
+const SETTLE = 3 * 60000;
+const JITTER = 2 * 60000;
+export function recheckAt(c) {
+  const checked = c.apiChecked || 0;
+  if ((c.attempted || 0) > checked) return c.attempted + HOUR;
+  const next = c.cache?.nextRefresh;
+  return Number.isFinite(next) && next > checked ? next + SETTLE : checked + HOUR;
+}
+export const recheckDue = (c, now = Date.now()) => !c.archived && now >= recheckAt(c);
+// Milliseconds until the next re-check of the open cases (null without any), jittered so that browsers watching the
+// same CVE do not all ask at once.
+export function recheckDelay(cases, now = Date.now(), random = Math.random) {
+  const times = cases.filter((c) => !c.archived).map(recheckAt);
+  if (!times.length) return null;
+  return Math.max(0, Math.min(...times) - now) + Math.round(random() * JITTER);
+}

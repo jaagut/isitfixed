@@ -90,7 +90,8 @@ Is It Fixed uses a pull model. Nothing is pushed to your browser.
 2. **The server** fetches the CVE record and vendor documents on demand, normalizes them and caches the result in
    SQLite. Saved cases are registered as _watches_ (CVE ID + vendor families) under the anonymous workspace ID.
 3. **Every hour** the server refreshes all watched CVEs from the vendor sources, including while no browser is open.
-4. **While open**, the browser checks its cases hourly and when you return to the tab; changes are marked **New**.
+4. **While open**, the browser re-reads each case shortly after the server refreshed it and when you return to the
+   tab; changes are marked **New**.
 
 Retention, in short:
 

@@ -180,6 +180,8 @@ class Service:
             "lastAttempt": int(attempted * 1000),
             "retentionDays": RETENTION_DAYS,
             "refreshAfter": int((attempted + 60) * 1000),
+            # When the background worker refreshes this case next; it picks due cases up within a few minutes.
+            "nextRefresh": int((attempted + HOUR) * 1000) if lifecycle is None else None,
         }
         if empty:
             if timeout:

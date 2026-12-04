@@ -105,6 +105,7 @@ export function setupSettings(app) {
   $('#auto-refresh').onchange = (e) => {
     app.getState().auto = e.target.checked;
     app.save();
+    app.autoChanged();
   };
   $('#tmds-toggle').onchange = (e) => app.setTmds(e.target.checked);
 
