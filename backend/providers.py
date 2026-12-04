@@ -12,9 +12,9 @@ from pathlib import Path
 
 import httpx
 
-from .errors import NotPublished, TooLarge, describe
+from .errors import NotModified, NotPublished, TooLarge, describe
 from .feedindex import alpine_index, arch_index, debian_advisory_index, debian_index
-from .fetch import MIB, Budget, download_to, read_limited
+from .fetch import MIB, Budget, Validator, download_to, read_limited
 
 __all__ = ["DEADLINES", "FAMILIES", "HOUR", "PRODUCTS", "NotPublished", "Providers", "describe"]
 
@@ -28,6 +28,9 @@ DEADLINES = {
 # Per-CVE documents that answer conditional requests, and the validator kept for each (Red Hat and Oracle ignore
 # If-None-Match; Rocky's API and Ubuntu send no validators).
 VALIDATORS = {"record": "etag", "rhel": "last-modified", "sles": "etag", "oracle": "last-modified"}
+# Bulk feeds that answer conditional requests (the Debian tracker sends no ETag, Salsa's raw files no Last-Modified, and
+# Arch no validators). An expired index with a validator is kept for one more hour to revalidate it.
+FEED_VALIDATORS = {**dict.fromkeys(("debian", "almalinux", "alpine"), "last-modified"), "debian-advisories": "etag"}
 # A stored validator is only reused by the code that parsed its document; any change to this file refetches in full.
 NORMALIZER = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
 # Overall limits for one shared download, independent of how long any requester waits for it.
@@ -512,13 +515,19 @@ async def _read_capped(stream, limit):
 class Providers:
     def __init__(self, client: httpx.AsyncClient, clock=time.time, spool_dir=None):
         self.client, self.clock, self.spool_dir = client, clock, spool_dir
-        self.feeds, self.pending = {}, {}  # url -> (compact index, fetched at); url -> shared download task
+        # url -> (compact index, fetched at, validator value); url -> shared download task
+        self.feeds, self.pending = {}, {}
         self.memory = Budget(IN_FLIGHT_LIMIT)
         self.documents = asyncio.Semaphore(DOCUMENT_CONCURRENCY)
         self.bulk = asyncio.Semaphore(1)
 
     def prune(self, clear=False):
-        self.feeds = {url: item for url, item in self.feeds.items() if not clear and self.clock() - item[1] < HOUR}
+        now = self.clock()
+        self.feeds = {
+            url: item
+            for url, item in self.feeds.items()
+            if not clear and now - item[1] < (2 * HOUR if item[2] else HOUR)
+        }
 
     async def shared(self, url, work):
         """Run ``work()`` once per URL for all concurrent requesters; a cancelled requester does not cancel it."""
@@ -556,32 +565,37 @@ class Providers:
         return doc
 
     async def get_feed(self, url, kind):
-        """The compact index of a bulk feed (``kind`` "debian", "alpine" or "arch"), kept in memory for up to an hour."""
+        """The compact index of a bulk feed, kept in memory for up to an hour and then revalidated if possible."""
         self.prune()
-        if url in self.feeds:
-            return self.feeds[url][0]
+        entry = self.feeds.get(url)
+        if entry and self.clock() - entry[1] < HOUR:
+            return entry[0]
 
         async def download():
-            async with asyncio.timeout(BULK_DEADLINE), self.bulk:
-                index = await (
-                    self._spooled_index(url, "debian", DEBIAN_LIMIT, *debian_codes())
-                    if kind == "debian"
-                    else self._advisory_index(url)
-                    if kind == "debian-advisories"
-                    else self._arch_index(url)
-                    if kind == "arch"
-                    else self._spooled_index(url, "almalinux", ALMALINUX_LIMIT)
-                    if kind == "almalinux"
-                    else self._alpine_index(url)
-                )
-            self.feeds[url] = (index, self.clock())
+            validator = Validator(FEED_VALIDATORS[kind], entry and entry[2]) if kind in FEED_VALIDATORS else None
+            try:
+                async with asyncio.timeout(BULK_DEADLINE), self.bulk:
+                    index = await (
+                        self._spooled_index(url, "debian", DEBIAN_LIMIT, validator, *debian_codes())
+                        if kind == "debian"
+                        else self._advisory_index(url, validator)
+                        if kind == "debian-advisories"
+                        else self._arch_index(url)
+                        if kind == "arch"
+                        else self._spooled_index(url, "almalinux", ALMALINUX_LIMIT, validator)
+                        if kind == "almalinux"
+                        else self._alpine_index(url, validator)
+                    )
+            except NotModified:
+                index = entry[0]
+            self.feeds[url] = (index, self.clock(), validator and validator.value)
             return index
 
         return await self.shared(url, download)
 
-    async def _advisory_index(self, url):
+    async def _advisory_index(self, url, validator):
         with self.memory.hold() as take:
-            data = await read_limited(self.client, url, limit=DEBIAN_ADVISORY_LIMIT, take=take)
+            data = await read_limited(self.client, url, limit=DEBIAN_ADVISORY_LIMIT, take=take, validator=validator)
             return await asyncio.to_thread(
                 lambda: debian_advisory_index(data.decode("utf-8", errors="replace"), debian_codes())
             )
@@ -597,10 +611,10 @@ class Providers:
                         with self.memory.hold() as take:
                             data = await read_limited(self.client, SUSE_INDEX_URL, limit=SUSE_INDEX_LIMIT, take=take)
                             index = await asyncio.to_thread(suse_index, data.decode("utf-8", errors="replace"))
-                    self.feeds[SUSE_INDEX_URL] = (index, self.clock())
+                    self.feeds[SUSE_INDEX_URL] = (index, self.clock(), None)
                 except Exception as error:  # noqa: BLE001 - most documents are in the guessed folder
                     logger.warning("SUSE CSAF index unavailable: %s", describe(error))
-                    self.feeds[SUSE_INDEX_URL] = ({}, self.clock() - HOUR + SUSE_INDEX_RETRY)
+                    self.feeds[SUSE_INDEX_URL] = ({}, self.clock() - HOUR + SUSE_INDEX_RETRY, None)
 
             await self.shared(SUSE_INDEX_URL, download)
         folder = self.feeds.get(SUSE_INDEX_URL, ({},))[0].get(cve, suse_folder(cve))
@@ -616,9 +630,9 @@ class Providers:
                 logger.warning("Debian advisory list unavailable (%s): %s", url, describe(error))
         return found
 
-    async def _alpine_index(self, url):
+    async def _alpine_index(self, url, validator):
         with self.memory.hold() as take:
-            data = await read_limited(self.client, url, limit=ALPINE_LIMIT, take=take)
+            data = await read_limited(self.client, url, limit=ALPINE_LIMIT, take=take, validator=validator)
             return await asyncio.to_thread(lambda: alpine_index(json.loads(data)))
 
     async def _arch_index(self, url):
@@ -626,9 +640,9 @@ class Providers:
             data = await read_limited(self.client, url, limit=ARCH_LIMIT, take=take)
             return await asyncio.to_thread(lambda: arch_index(json.loads(data)))
 
-    async def _spooled_index(self, url, kind, limit, *codes):
+    async def _spooled_index(self, url, kind, limit, validator, *codes):
         with tempfile.NamedTemporaryFile(prefix="isitfixed-feed-", suffix=".json", dir=self.spool_dir) as spool:
-            await download_to(self.client, url, spool, limit=limit)
+            await download_to(self.client, url, spool, limit=limit, validator=validator)
             process = await asyncio.create_subprocess_exec(
                 sys.executable,
                 "-I",

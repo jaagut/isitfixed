@@ -800,3 +800,88 @@ def test_a_validator_is_only_sent_to_the_url_it_came_from():
 
     asyncio.run(run())
     assert sent == [("/a/cve.json", None), ("/b/cve.json", None)]
+
+
+@pytest.mark.parametrize(
+    ("kind", "url", "body", "headers", "condition"),
+    [
+        ("alpine", "https://secdb.alpinelinux.org/v3.22/main.json", json.dumps(ALPINE_DOC), {"etag", "lm"}, "lm"),
+        ("debian", "https://security-tracker.debian.org/tracker/data/json", json.dumps(DEBIAN_DOC), {"lm"}, "lm"),
+        (
+            "almalinux",
+            "https://errata.almalinux.org/9/errata.json",
+            (Path(__file__).parent / "fixtures/almalinux-9-errata.json").read_text(),
+            {"etag", "lm"},
+            "lm",
+        ),
+        (
+            "debian-advisories",
+            "https://salsa.debian.org/security-tracker-team/security-tracker/-/raw/master/data/DSA/list",
+            (Path(__file__).parent / "fixtures/debian-advisories-excerpt.txt").read_text(),
+            {"etag"},
+            "etag",
+        ),
+        (
+            "arch",
+            "https://security.archlinux.org/issues/all.json",
+            (Path(__file__).parent / "fixtures/arch-issues-excerpt.json").read_text(),
+            set(),
+            None,
+        ),
+    ],
+)
+def test_expired_bulk_feeds_are_revalidated(tmp_path, kind, url, body, headers, condition):
+    modified, tag = "Fri, 04 Dec 2026 12:58:50 GMT", '"feed-1"'
+    sent = []
+
+    def handler(request):
+        sent.append((request.headers.get("if-modified-since"), request.headers.get("if-none-match")))
+        if (condition == "lm" and sent[-1][0] == modified) or (condition == "etag" and sent[-1][1] == tag):
+            return httpx.Response(304)
+        validators = {"ETag": tag} if "etag" in headers else {}
+        validators |= {"Last-Modified": modified} if "lm" in headers else {}
+        return httpx.Response(200, text=body, headers=validators)
+
+    async def run():
+        clock = Clock()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            provider = Providers(client, clock, spool_dir=tmp_path)
+            first = await provider.get_feed(url, kind)
+            assert first and sent == [(None, None)]
+            clock.now += 3600
+            second = await provider.get_feed(url, kind)
+            if condition is None:  # without a validator, an expired feed is fetched in full
+                assert sent[-1] == (None, None) and second == first and second is not first
+                return
+            assert sent[-1] == ((modified, None) if condition == "lm" else (None, tag))
+            assert second is first  # unchanged: the index is reused and its hour restarts
+            assert provider.feeds[url][1] == clock.now
+            clock.now += 3599
+            assert await provider.get_feed(url, kind) is first and len(sent) == 2
+            # An expired index is kept for revalidation for one more hour only.
+            clock.now += 2 * 3600
+            provider.prune()
+            assert url not in provider.feeds
+
+    asyncio.run(run())
+
+
+def test_a_changed_bulk_feed_replaces_its_index_and_validator():
+    docs = iter([ALPINE_DOC, {"packages": []}])
+    sent = []
+
+    def handler(request):
+        sent.append(request.headers.get("if-modified-since"))
+        return httpx.Response(200, json=next(docs), headers={"Last-Modified": f"modified {len(sent)}"})
+
+    async def run():
+        clock = Clock()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            provider = Providers(client, clock)
+            url = "https://secdb.alpinelinux.org/v3.22/main.json"
+            assert CVE in await provider.get_feed(url, "alpine")
+            clock.now += 3600
+            assert await provider.get_feed(url, "alpine") == {}
+            assert sent == [None, "modified 1"] and provider.feeds[url][2] == "modified 2"
+
+    asyncio.run(run())
