@@ -5,6 +5,7 @@ export const VENDORS = [
   { id: 'windows', name: 'Windows', vendor: 'Microsoft', logo: 'windows' },
   { id: 'ubuntu', name: 'Ubuntu', vendor: 'Canonical', logo: 'ubuntu' },
   { id: 'alpine', name: 'Alpine Linux', vendor: 'Alpine', logo: 'alpinelinux' },
+  { id: 'arch', name: 'Arch Linux', vendor: 'Arch Linux', logo: 'archlinux' },
 ];
 const DEFENDER = /malware protection engine|microsoft defender|antimalware platform/i;
 export const PRODUCTS = [
@@ -71,6 +72,14 @@ export const PRODUCTS = [
     vendor: 'Alpine',
     match: new RegExp(`\\balpine.*${v.replace('.', '\\.')}\\b`, 'i'),
   })),
+  {
+    id: 'arch',
+    family: 'arch',
+    name: 'Arch Linux',
+    version: 'Rolling',
+    vendor: 'Arch Linux',
+    match: /\barch linux\b/i,
+  },
 ];
 export function migrateProducts(ids) {
   return [
@@ -105,6 +114,7 @@ export function vendorURL(product, id) {
   if (product.vendor === 'Microsoft') return `https://msrc.microsoft.com/update-guide/vulnerability/${id}`;
   if (product.family === 'ubuntu') return `https://ubuntu.com/security/${id}`;
   if (product.family === 'alpine') return `https://security.alpinelinux.org/vuln/${id}`;
+  if (product.family === 'arch') return `https://security.archlinux.org/${id}`;
   return `https://www.cve.org/CVERecord?id=${id}`;
 }
 // Records without a CNA title use the description's first sentence, kept short.

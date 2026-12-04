@@ -1,7 +1,7 @@
 import { workspaceId } from './storage.js';
 import { API_BASE } from './config.js';
 import { PRODUCTS } from './data.js';
-const implemented = new Set(['rhel', 'sles', 'debian', 'ubuntu', 'alpine']);
+const implemented = new Set(['rhel', 'sles', 'debian', 'ubuntu', 'alpine', 'arch']);
 const families = (products) =>
   [
     ...new Set(products.map((id) => PRODUCTS.find((p) => p.id === id)?.family).filter((f) => implemented.has(f))),

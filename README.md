@@ -10,14 +10,14 @@ place. The server keeps the vendor data current; your cases stay in your browser
 
 > **Disclaimer.** Is It Fixed is an informational tool. Data comes from public vendor sources and may be incomplete,
 > delayed or wrong. No warranty — use at your own discretion and verify with the vendor before acting. Not affiliated
-> with or endorsed by Red Hat, SUSE, Canonical, Debian, Alpine, Microsoft or Trend Micro.
+> with or endorsed by Red Hat, SUSE, Canonical, Debian, Alpine, Arch Linux, Microsoft or Trend Micro.
 
 ## Features
 
 - **One case per CVE.** CVE record, CVSS scores, vendor status per OS version, fixed packages, advisories and
   mitigations, with links to the vendor pages.
-- **Vendor evidence** from Red Hat (CSAF/VEX), SUSE (CSAF/VEX), Ubuntu, Debian and Alpine, plus Microsoft fixed builds
-  from the CVE record. Missing evidence is shown as **No data**, never as "not affected".
+- **Vendor evidence** from Red Hat (CSAF/VEX), SUSE (CSAF/VEX), Ubuntu, Debian, Alpine and Arch
+  Linux, plus Microsoft fixed builds from the CVE record. Missing evidence is shown as **No data**, never as "not affected".
 - **Stays current, without noise.** The server refreshes every watched CVE hourly, also while your browser is closed.
   Cases are marked **New** (with optional desktop notifications) only for changes worth acting on: a status change, a
   newly published fix or mitigation, TMDS Agent or Kernel Support Package support becoming available, or a rejected CVE.
@@ -125,16 +125,17 @@ Operators publish their own imprint and privacy policy; German templates with En
 
 ## Sources and licenses
 
-| Source                                                                                                     | Used for                                     | License / terms                                          |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |
-| [CVE Program](https://www.cve.org/) (cveawg.mitre.org)                                                     | CVE record, CNA statements, Microsoft builds | [CVE terms of use](https://www.cve.org/Legal/TermsOfUse) |
-| [Red Hat CSAF/VEX](https://security.access.redhat.com/data/csaf/v2/vex/)                                   | RHEL status, fixes, advisories               | CC BY 4.0                                                |
-| [SUSE CSAF/VEX](https://ftp.suse.com/pub/projects/security/csaf-vex/)                                      | SLES status, fixes, advisories               | CC BY 4.0                                                |
-| [Ubuntu CVE tracker](https://ubuntu.com/security/cves)                                                     | Ubuntu status, fixes and USN/LSN notices     | Canonical's terms                                        |
-| [Debian security tracker](https://security-tracker.debian.org/tracker)                                     | Debian status and fixes                      | Debian's terms                                           |
-| [Debian DSA/DLA lists](https://salsa.debian.org/security-tracker-team/security-tracker/-/tree/master/data) | Debian security advisories per fixed version | Debian's terms                                           |
-| [Alpine secdb](https://secdb.alpinelinux.org/)                                                             | Alpine fixed versions                        | Alpine's terms                                           |
-| Trend Micro [download center feed][tm-feed] and [supported kernels][tm-ksp]                                | TMDS agent and Kernel Support Package lists  | Trend Micro's terms                                      |
+| Source                                                                                                     | Used for                                             | License / terms                                          |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------- |
+| [CVE Program](https://www.cve.org/) (cveawg.mitre.org)                                                     | CVE record, CNA statements, Microsoft builds         | [CVE terms of use](https://www.cve.org/Legal/TermsOfUse) |
+| [Red Hat CSAF/VEX](https://security.access.redhat.com/data/csaf/v2/vex/)                                   | RHEL status, fixes, advisories                       | CC BY 4.0                                                |
+| [SUSE CSAF/VEX](https://ftp.suse.com/pub/projects/security/csaf-vex/)                                      | SLES status, fixes, advisories                       | CC BY 4.0                                                |
+| [Ubuntu CVE tracker](https://ubuntu.com/security/cves)                                                     | Ubuntu status, fixes and USN/LSN notices             | Canonical's terms                                        |
+| [Debian security tracker](https://security-tracker.debian.org/tracker)                                     | Debian status and fixes                              | Debian's terms                                           |
+| [Debian DSA/DLA lists](https://salsa.debian.org/security-tracker-team/security-tracker/-/tree/master/data) | Debian security advisories per fixed version         | Debian's terms                                           |
+| [Alpine secdb](https://secdb.alpinelinux.org/)                                                             | Alpine fixed versions                                | Alpine's terms                                           |
+| [Arch security tracker](https://security.archlinux.org/)                                                   | Arch Linux status, fixed versions and ASA advisories | Arch Linux's terms                                       |
+| Trend Micro [download center feed][tm-feed] and [supported kernels][tm-ksp]                                | TMDS agent and Kernel Support Package lists          | Trend Micro's terms                                      |
 
 [tm-feed]: https://s3.amazonaws.com/help-deepsecurity-trendmicro/Resources/CustomScripts/download-center/data/ds-dlc-feed-src/en-us/products_lts.json
 [tm-ksp]: https://files.trendmicro.com/documentation/guides/deep_security/Kernel%20Support/20.0/Deep_Security_20_0_kernels_EN.html

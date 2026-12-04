@@ -81,6 +81,26 @@ def alpine_index(doc):
     return index
 
 
+def arch_index(doc):
+    """``{cve: [[packages, status, fixed_version, advisories], ...]}`` from the Arch tracker's issues/all.json.
+
+    Arch tracks status per advisory group (AVG), which covers one or more CVEs and binary packages.
+    """
+    if not isinstance(doc, list):
+        raise ValueError("Arch tracker data is not a list")
+    index = {}
+    for group in doc:
+        if not isinstance(group, dict) or not isinstance(group.get("issues"), list):
+            continue
+        packages = [p for p in group.get("packages") or [] if isinstance(p, str)]
+        advisories = [a for a in group.get("advisories") or [] if isinstance(a, str)]
+        entry = [packages, group.get("status"), group.get("fixed"), advisories]
+        for cve in group["issues"]:
+            if isinstance(cve, str):
+                index.setdefault(cve, []).append(entry)
+    return index
+
+
 def main(argv):
     kind, path, *codes = argv
     if kind != "debian" or not codes:

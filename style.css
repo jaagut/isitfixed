@@ -175,6 +175,7 @@
   --logo-sles: invert(56%) sepia(53%) saturate(478%) hue-rotate(45deg);
   --logo-ubuntu: invert(46%) sepia(78%) saturate(2570%) hue-rotate(346deg);
   --logo-alpine: invert(20%) sepia(37%) saturate(1690%) hue-rotate(163deg);
+  --logo-arch: invert(51%) sepia(61%) saturate(7409%) hue-rotate(179deg) brightness(107%) contrast(82%);
   --logo-windows: none;
 }
 
@@ -320,6 +321,7 @@
   --logo-sles: invert(56%) sepia(53%) saturate(478%) hue-rotate(45deg) brightness(115%);
   --logo-ubuntu: invert(46%) sepia(78%) saturate(2570%) hue-rotate(346deg) brightness(110%);
   --logo-alpine: invert(20%) sepia(37%) saturate(1690%) hue-rotate(163deg) brightness(230%);
+  --logo-arch: invert(51%) sepia(61%) saturate(7409%) hue-rotate(179deg) brightness(115%) contrast(82%);
   --logo-windows: brightness(125%);
 }
 @media (prefers-color-scheme: dark) {
@@ -464,6 +466,7 @@
     --logo-sles: invert(56%) sepia(53%) saturate(478%) hue-rotate(45deg) brightness(115%);
     --logo-ubuntu: invert(46%) sepia(78%) saturate(2570%) hue-rotate(346deg) brightness(110%);
     --logo-alpine: invert(20%) sepia(37%) saturate(1690%) hue-rotate(163deg) brightness(230%);
+    --logo-arch: invert(51%) sepia(61%) saturate(7409%) hue-rotate(179deg) brightness(115%) contrast(82%);
     --logo-windows: brightness(125%);
   }
 }
@@ -2042,6 +2045,9 @@ span.product-name {
 }
 .logo-alpine {
   filter: var(--logo-alpine);
+}
+.logo-arch {
+  filter: var(--logo-arch);
 }
 .logo-windows {
   filter: var(--logo-windows);

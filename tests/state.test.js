@@ -316,5 +316,6 @@ test('defaults select the newest release of every OS', () => {
     'server2025',
     'ubuntu2604',
     'alpine324',
+    'arch',
   ]);
 });

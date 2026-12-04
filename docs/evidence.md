@@ -21,6 +21,7 @@ refreshes them. It is the reference for "why does this row say X".
 | Ubuntu    | Ubuntu CVE tracker JSON, one document per CVE  | Pending uploads remain affected rather than counting as published fixes.                                                                                                                                                                                                                                                                                                               |
 | Debian    | Debian security tracker JSON (bulk)            | A resolved entry with fixed version `0` means not affected. Debian 11 (Bullseye) is not offered: its LTS ended in August 2026 and the tracker no longer lists it; saved selections drop it automatically.                                                                                                                                                                              |
 | Alpine    | Alpine secdb (bulk, fix records only)          | Absence from this fix-only feed does not establish unaffected status.                                                                                                                                                                                                                                                                                                                  |
+| Arch      | Arch security tracker (bulk issue list)        | One rolling-release row. Status comes from Arch's advisory groups: Vulnerable and Testing (fix only in the testing repositories) count as affected, Fixed lists the fixed version and its ASA advisory, Not affected is unaffected, and Unknown stays undetermined. A CVE missing from the tracker is **No data**; the tracker can lag behind the repositories.                        |
 | Microsoft | CVE record (CNA statement and affected builds) | Fixed Windows builds come from the CVE record. A dedicated Microsoft feed adapter is not implemented.                                                                                                                                                                                                                                                                                  |
 
 A vendor that answers HTTP 404 for a per-CVE document (Red Hat, SUSE, Ubuntu) is reported as **not published** on that
@@ -35,7 +36,7 @@ source, not as an outage; the affected products stay **No data**.
 - Each source has a time limit (30 seconds for per-CVE documents, 150 seconds for bulk feeds), so one slow vendor cannot
   hold up a response.
 - Results stream to the browser as each area completes (`/api/cves/<id>/stream`, newline-delimited JSON).
-- Bulk Debian and Alpine documents are kept in server memory for at most an hour; only normalized per-CVE results are
+- Bulk Debian, Alpine and Arch documents are kept in server memory for at most an hour; only normalized per-CVE results are
   stored.
 - When the operator enables `MANUAL_REFRESH`, **Refresh data** forces an upstream refresh. Repeated requests share a
   60-second cooldown, and concurrent requests for the same CVE share one refresh. When it is disabled (the default), the

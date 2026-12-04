@@ -11,6 +11,7 @@ do not imply affiliation or endorsement. Trademarks remain with their respective
 | `suse.svg`        | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
 | `ubuntu.svg`      | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
 | `alpinelinux.svg` | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
+| `archlinux.svg`   | [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0 1.0 |
 | `trendmicro.svg`  | [Simple Icons](https://simpleicons.org/)                     | CC0 1.0 |
 | `windows.svg`     | Drawn for this project from the standard four-pane geometry  | MIT     |
 

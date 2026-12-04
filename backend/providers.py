@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 
 from .errors import NotPublished, TooLarge, describe
-from .feedindex import alpine_index, debian_advisory_index, debian_index
+from .feedindex import alpine_index, arch_index, debian_advisory_index, debian_index
 from .fetch import MIB, Budget, download_to, read_limited
 
 __all__ = ["DEADLINES", "FAMILIES", "HOUR", "PRODUCTS", "NotPublished", "Providers", "describe"]
@@ -20,17 +20,18 @@ __all__ = ["DEADLINES", "FAMILIES", "HOUR", "PRODUCTS", "NotPublished", "Provide
 HOUR = 3600
 logger = logging.getLogger("isitfixed.providers")
 # Per-CVE documents should answer quickly; bulk feeds are large shared downloads.
-DEADLINES = {"record": 30, "rhel": 30, "sles": 30, "ubuntu": 30, "debian": 150, "alpine": 150}
+DEADLINES = {"record": 30, "rhel": 30, "sles": 30, "ubuntu": 30, "debian": 150, "alpine": 150, "arch": 150}
 # Overall limits for one shared download, independent of how long any requester waits for it.
 DOCUMENT_DEADLINE, BULK_DEADLINE = 30, 150
 DOCUMENT_LIMIT = 128 * MIB
-# Memory: per-CVE documents and Alpine feeds are buffered in memory and share one byte budget; at most a few documents
-# download at once. Bulk feeds are fetched one at a time; the Debian dump (~90 MB) is spooled to disk and indexed by a
-# child process (feedindex.py), and only compact per-CVE indexes are kept for up to an hour.
+# Memory: per-CVE documents and the Alpine and Arch feeds are buffered in memory and share one byte budget; at most a
+# few documents download at once. Bulk feeds are fetched one at a time; the Debian dump (~90 MB) is spooled to disk and
+# indexed by a child process (feedindex.py), and only compact per-CVE indexes are kept for up to an hour.
 IN_FLIGHT_LIMIT = 192 * MIB
 DOCUMENT_CONCURRENCY = 6
 DEBIAN_LIMIT = 512 * MIB  # on disk
 ALPINE_LIMIT = 32 * MIB
+ARCH_LIMIT = 16 * MIB
 INDEX_LIMIT = 64 * MIB  # compact Debian index returned by the child process
 INDEXER = Path(__file__).with_name("feedindex.py")
 DEBIAN_URL = "https://security-tracker.debian.org/tracker/data/json"
@@ -43,6 +44,9 @@ DEBIAN_ADVISORY_URLS = tuple(
 DEBIAN_ADVISORY_LIMIT = 16 * MIB
 DEBIAN_ADVISORY_PAGE = "https://security-tracker.debian.org/tracker/{}"
 ALPINE_URL = "https://secdb.alpinelinux.org/"
+# The per-CVE JSON has no status, only group IDs; the bulk list (~1 MB) has every group with its status and versions.
+ARCH_URL = "https://security.archlinux.org/issues/all.json"
+ARCH_PAGE = "https://security.archlinux.org/{}"
 # SUSE files each CVE document under the year it was first generated (2023 for the initial export), not the CVE's year:
 # CVE-2023-0011 is in 2024/. The index lists every document (~2 MB); only CVEs outside the guessed folder are kept.
 SUSE_URL = "https://ftp.suse.com/pub/projects/security/csaf-vex/"
@@ -63,7 +67,7 @@ NO_MITIGATION = re.compile(
 NO_FIX = ("no_fix_planned", "none_available")
 
 
-FAMILIES = {"rhel", "sles", "debian", "ubuntu", "alpine"}
+FAMILIES = {"rhel", "sles", "debian", "ubuntu", "alpine", "arch"}
 PRODUCTS = {
     **{
         f"rhel{v}": ("rhel", re.compile(rf"\bred hat enterprise linux(?: {v}\b|[^()]*\(v\. {v}\))", re.I))
@@ -76,6 +80,7 @@ PRODUCTS = {
         for v, code in (("2004", "focal"), ("2204", "jammy"), ("2404", "noble"), ("2604", "resolute"))
     },
     **{f"alpine{v.replace('.', '')}": ("alpine", v) for v in ("3.20", "3.21", "3.22", "3.23", "3.24")},
+    "arch": ("arch", None),  # rolling release
 }
 
 
@@ -392,6 +397,37 @@ def alpine(doc, cve):
     return alpine_evidence(alpine_index(doc).get(cve, []))
 
 
+ARCH_STATUS = {"Fixed": "fixed", "Not affected": "unaffected", "Vulnerable": "affected", "Testing": "affected"}
+
+
+def arch_evidence(entries):
+    """Evidence for Arch Linux from the index entries (see ``feedindex.arch_index``), one per advisory group and package.
+
+    "Testing" means the fix is only in the testing repositories, so it is not a released fix. "Unknown" and any other
+    status stay undetermined, and a version is listed as a fix only for "Fixed" groups.
+    """
+    items = []
+    for packages, state, version, advisories in entries:
+        status = ARCH_STATUS.get(state, "unknown")
+        if status == "fixed" and not version:
+            status = "unknown"
+        for package in packages:
+            item = evidence(package, status, "Arch security tracker")
+            if status == "fixed":
+                item["fix"] = [f"{package} {version}"]
+                item["links"] = [
+                    ARCH_PAGE.format(a) for a in dict.fromkeys(advisories) if re.fullmatch(r"ASA-\d{6}-\d+", a)
+                ]
+            elif state == "Testing":
+                item["note"] = f"Fix{' ' + version if version else ''} in testing; not yet released"
+            items.append(item)
+    return items
+
+
+def arch(doc, cve):
+    return arch_evidence(arch_index(doc).get(cve, []))
+
+
 async def _read_capped(stream, limit):
     data = bytearray()
     while chunk := await stream.read(1 << 20):
@@ -439,7 +475,7 @@ class Providers:
         return await self.shared(url, download)
 
     async def get_feed(self, url, kind):
-        """The compact index of a bulk feed (``kind`` "debian" or "alpine"), kept in memory for up to an hour."""
+        """The compact index of a bulk feed (``kind`` "debian", "alpine" or "arch"), kept in memory for up to an hour."""
         self.prune()
         if url in self.feeds:
             return self.feeds[url][0]
@@ -451,6 +487,8 @@ class Providers:
                     if kind == "debian"
                     else self._advisory_index(url)
                     if kind == "debian-advisories"
+                    else self._arch_index(url)
+                    if kind == "arch"
                     else self._alpine_index(url)
                 )
             self.feeds[url] = (index, self.clock())
@@ -499,6 +537,11 @@ class Providers:
         with self.memory.hold() as take:
             data = await read_limited(self.client, url, limit=ALPINE_LIMIT, take=take)
             return await asyncio.to_thread(lambda: alpine_index(json.loads(data)))
+
+    async def _arch_index(self, url):
+        with self.memory.hold() as take:
+            data = await read_limited(self.client, url, limit=ARCH_LIMIT, take=take)
+            return await asyncio.to_thread(lambda: arch_index(json.loads(data)))
 
     async def _debian_index(self, url):
         with tempfile.NamedTemporaryFile(prefix="isitfixed-feed-", suffix=".json", dir=self.spool_dir) as spool:
@@ -581,6 +624,9 @@ class Providers:
                     *(self.get_feed(f"{url}v{version}/{repo}.json", "alpine") for repo in ("main", "community"))
                 )
                 result[product] = [item for index in indexes for item in alpine_evidence(index.get(cve, []))]
+        elif family == "arch":
+            url = ARCH_URL
+            result = {"arch": arch_evidence((await self.get_feed(url, "arch")).get(cve, []))}
         else:
             raise ValueError("Unsupported vendor")
         return result, dict(url=url, checked=int(self.clock() * 1000), mode="API cache", **metadata)
