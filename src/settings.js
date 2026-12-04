@@ -15,25 +15,20 @@ export function toggleAllVersions(button) {
   for (const box of boxes) box.checked = select;
 }
 
-/**
- * @param app {getState, getConfig, save, render, applyTheme, toast, setTmds(on), defaultsChanged(), restore(next)}
- * @returns {{open(): void, sync(): void}}
- */
-export function setupSettings(app) {
-  const dialog = $('#settings-dialog'),
-    defaults = $('#default-products');
-
-  function renderDefaults(focus) {
-    defaults.innerHTML = choices(app.getState(), app.getState().products, true);
-    if (focus) defaults.querySelector(focus)?.focus();
+// Wires an OS chooser: its versions are the default selection, its rows can be dragged or
+// moved with the arrow keys to set the OS order. Returns the function that renders it.
+function osChooser(el, app) {
+  function render(focus) {
+    el.innerHTML = choices(app.getState(), app.getState().products, true);
+    if (focus) el.querySelector(focus)?.focus();
   }
   function moveVendors(ids, id) {
     app.getState().osOrder = ids;
     app.save();
-    renderDefaults(`[data-handle="${id}"]`);
+    render(`[data-handle="${id}"]`);
     app.render();
   }
-  defaults.onpointerdown = (e) => {
+  el.onpointerdown = (e) => {
     const handle = e.target.closest('[data-handle]');
     if (!handle || e.button !== 0) return;
     // Window listeners: moving the row in the DOM releases pointer capture.
@@ -42,29 +37,29 @@ export function setupSettings(app) {
     const row = handle.closest('.vendor-choice'),
       stop = new AbortController();
     row.classList.add('dragging');
-    defaults.classList.add('sorting');
+    el.classList.add('sorting');
     window.addEventListener(
       'pointermove',
       (ev) => {
-        const next = [...defaults.querySelectorAll('.vendor-choice:not(.dragging)')].find((r) => {
+        const next = [...el.querySelectorAll('.vendor-choice:not(.dragging)')].find((r) => {
           const b = r.getBoundingClientRect();
           return ev.clientY < b.top + b.height / 2;
         });
-        if (next !== row.nextElementSibling) defaults.insertBefore(row, next || null);
+        if (next !== row.nextElementSibling) el.insertBefore(row, next || null);
       },
       { signal: stop.signal },
     );
     const end = () => {
       stop.abort();
       row.classList.remove('dragging');
-      defaults.classList.remove('sorting');
-      const order = [...defaults.querySelectorAll('.vendor-choice')].map((r) => r.dataset.vendor);
+      el.classList.remove('sorting');
+      const order = [...el.querySelectorAll('.vendor-choice')].map((r) => r.dataset.vendor);
       moveVendors(order, handle.dataset.handle);
     };
     window.addEventListener('pointerup', end, { signal: stop.signal });
     window.addEventListener('pointercancel', end, { signal: stop.signal });
   };
-  defaults.onkeydown = (e) => {
+  el.onkeydown = (e) => {
     const handle = e.target.closest('[data-handle]');
     if (!handle || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
@@ -75,19 +70,38 @@ export function setupSettings(app) {
     [ids[i], ids[j]] = [ids[j], ids[i]];
     moveVendors(ids, handle.dataset.handle);
   };
-  const applyDefaults = (focus) => {
-    app.getState().products = [...defaults.querySelectorAll('input[value]:checked')].map((i) => i.value);
+  const apply = (focus) => {
+    app.getState().products = [...el.querySelectorAll('input[value]:checked')].map((i) => i.value);
     app.save();
-    renderDefaults(focus);
+    render(focus);
     app.defaultsChanged();
   };
-  defaults.onchange = (e) => applyDefaults(`input[value="${e.target.value}"]`);
-  defaults.onclick = (e) => {
+  el.onchange = (e) => apply(`input[value="${e.target.value}"]`);
+  el.onclick = (e) => {
     const all = e.target.closest('[data-all]');
     if (!all) return;
     toggleAllVersions(all);
-    applyDefaults(`[data-all="${all.dataset.all}"]`);
+    apply(`[data-all="${all.dataset.all}"]`);
   };
+  return render;
+}
+
+/**
+ * @param app {getState, getConfig, save, render, applyTheme, toast, setTmds(on), defaultsChanged(), restore(next)}
+ * @returns {{open(): void, sync(): void, chooseOs(): void}}
+ */
+export function setupSettings(app) {
+  const dialog = $('#settings-dialog'),
+    renderDefaults = osChooser($('#default-products'), app);
+
+  // New workspaces pick their OS versions once, in their own dialog.
+  const welcome = $('#welcome-dialog'),
+    renderWelcome = osChooser($('#welcome-products'), app);
+  $('#welcome-done').onclick = () => welcome.close();
+  welcome.addEventListener('close', () => {
+    delete app.getState().chooseOs;
+    app.save();
+  });
 
   $('#theme').onchange = (e) => {
     app.getState().theme = validTheme(e.target.value);
@@ -177,5 +191,10 @@ export function setupSettings(app) {
       dialog.showModal();
     },
     sync,
+    chooseOs() {
+      renderWelcome();
+      welcome.showModal();
+      $('#welcome-title').focus();
+    },
   };
 }

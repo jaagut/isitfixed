@@ -8,7 +8,9 @@ import {
   MAX_OPEN_CASES,
   caseSearchText,
   followDefaults,
+  restoredState,
 } from '../src/state.js';
+import { orderedVendors } from '../src/render/case.js';
 import { loadWorkspace, saveWorkspace, loadTheme, saveTheme, createStore, requestPersistence } from '../src/storage.js';
 const kase = (n, extra = {}) => ({ id: `CVE-2026-${String(n).padStart(4, '0')}`, products: [], notes: '', ...extra });
 test('old saves migrate: TMDS on, no baseline, no disclaimer acknowledgement', () => {
@@ -193,7 +195,7 @@ test('storage unavailable and quota failures are reported without destroying las
     },
   };
   assert.equal((await loadWorkspace(unavailable)).error, 'disabled');
-  assert.deepEqual((await loadWorkspace(store())).state, defaultState());
+  assert.deepEqual((await loadWorkspace(store())).state, { ...defaultState(), chooseOs: true });
   await assert.rejects(() => createStore(null).get('workspace'), /unavailable/);
 });
 test('theme preference shares browser database and unknown values follow system', async () => {
@@ -307,18 +309,38 @@ test('persistent storage is requested only when not yet granted and failures are
   );
 });
 
-test('defaults select the newest release of every OS', () => {
-  assert.deepEqual(defaultState().products, [
-    'rhel10',
-    'debian13',
-    'sles16',
-    'windows11',
-    'server2025',
-    'ubuntu2604',
-    'alpine324',
-    'arch',
-    'alma10',
-    'rocky10',
-    'oracle10',
-  ]);
+test('defaults select the newest release of the big four, listed first', () => {
+  assert.deepEqual(defaultState().products, ['rhel10', 'sles16', 'ubuntu2604', 'debian13']);
+  assert.deepEqual(
+    orderedVendors(defaultState())
+      .slice(0, 4)
+      .map((v) => v.id),
+    ['rhel', 'sles', 'ubuntu', 'debian'],
+  );
+});
+test('a saved OS order and selection are kept', () => {
+  const s = validateState({ ...defaultState(), products: ['alpine324', 'rhel9'], osOrder: ['alpine', 'debian'] });
+  assert.deepEqual(s.products, ['alpine324', 'rhel9']);
+  assert.deepEqual(
+    orderedVendors(s)
+      .slice(0, 3)
+      .map((v) => v.id),
+    ['alpine', 'debian', 'rhel'],
+  );
+});
+test('only a new workspace asks which OS versions to select', async () => {
+  assert.equal((await loadWorkspace(store())).state.chooseOs, true);
+  const existing = { version: 1, products: ['rhel9'], cases: [] };
+  assert.equal((await loadWorkspace(store(existing))).state.chooseOs, undefined);
+  assert.equal((await loadWorkspace(store({ version: 77, cases: [] }))).state.chooseOs, undefined, 'locked');
+  // A reload before answering asks again; anything but true is dropped.
+  assert.equal((await loadWorkspace(store({ ...defaultState(), chooseOs: true }))).state.chooseOs, true);
+  assert.equal(validateState({ ...defaultState(), chooseOs: 'yes' }).chooseOs, undefined);
+});
+test("a restored backup keeps this browser's disclaimer and never asks for OS versions", () => {
+  const backup = { ...defaultState(), chooseOs: true, disclaimerAccepted: 'old' };
+  const restored = restoredState(backup, { ...defaultState(), disclaimerAccepted: DISCLAIMER_VERSION });
+  assert.equal(restored.chooseOs, undefined);
+  assert.equal(restored.disclaimerAccepted, DISCLAIMER_VERSION);
+  assert.equal(restoredState(backup, defaultState()).disclaimerAccepted, undefined);
 });

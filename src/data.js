@@ -1,9 +1,10 @@
+// The big four first: the order new workspaces show.
 export const VENDORS = [
   { id: 'rhel', name: 'Red Hat Enterprise Linux', vendor: 'Red Hat', logo: 'redhat' },
-  { id: 'debian', name: 'Debian', vendor: 'Debian', logo: 'debian' },
   { id: 'sles', name: 'SUSE Linux Enterprise', vendor: 'SUSE', logo: 'suse' },
-  { id: 'windows', name: 'Windows', vendor: 'Microsoft', logo: 'windows' },
   { id: 'ubuntu', name: 'Ubuntu', vendor: 'Canonical', logo: 'ubuntu' },
+  { id: 'debian', name: 'Debian', vendor: 'Debian', logo: 'debian' },
+  { id: 'windows', name: 'Windows', vendor: 'Microsoft', logo: 'windows' },
   { id: 'alpine', name: 'Alpine Linux', vendor: 'Alpine', logo: 'alpinelinux' },
   { id: 'arch', name: 'Arch Linux', vendor: 'Arch Linux', logo: 'archlinux' },
   { id: 'alma', name: 'AlmaLinux', vendor: 'AlmaLinux', logo: 'almalinux' },

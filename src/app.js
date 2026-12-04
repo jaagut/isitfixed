@@ -15,7 +15,7 @@ import {
 } from './api.js';
 import { validId, extractCveIds, PRODUCTS, VENDORS } from './data.js';
 import { caseActionState, diffActions, withoutTmds, describeChanges } from './changes.js';
-import { DISCLAIMER_VERSION, MAX_OPEN_CASES, MAX_CASES, saveable, followDefaults } from './state.js';
+import { DISCLAIMER_VERSION, MAX_OPEN_CASES, MAX_CASES, saveable, followDefaults, restoredState } from './state.js';
 import { loadWorkspace, saveWorkspace, saveTheme, requestPersistence } from './storage.js';
 import {
   matchesCase,
@@ -717,10 +717,7 @@ const settings = setupSettings({
   },
   restore(next) {
     if (busy.size) throw Error('Wait for running refreshes to finish before restoring.');
-    // The disclaimer acknowledgement belongs to this browser, not to the backup.
-    if (state.disclaimerAccepted) next.disclaimerAccepted = state.disclaimerAccepted;
-    else delete next.disclaimerAccepted;
-    state = next;
+    state = restoredState(next, state);
     active = null;
     applyTheme();
     save();
@@ -770,8 +767,15 @@ $('#disclaimer-accept').onclick = () => {
   state.disclaimerAccepted = DISCLAIMER_VERSION;
   save();
   disclaimer.close();
-  focusCaseInput();
+  if (state.chooseOs) showWelcome();
+  else focusCaseInput();
 };
+// A new workspace then picks its OS versions once.
+const welcome = $('#welcome-dialog');
+function showWelcome() {
+  if (state.chooseOs && !disclaimerPending() && !welcome.open) settings.chooseOs();
+}
+welcome.addEventListener('close', focusCaseInput);
 
 // Global controls
 $('#search-chord').textContent = searchChord;
@@ -1071,6 +1075,7 @@ window.addEventListener('online', () => {
 for (const c of state.cases) if (!c.actionBaseline) safely(() => evaluateCase(c));
 save();
 safely(showDisclaimer);
+safely(showWelcome);
 safely(routeFromURL);
 startupNotices();
 fetchConfig().then((c) => {
