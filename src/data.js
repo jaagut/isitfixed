@@ -133,6 +133,8 @@ export function vendorURL(product, id) {
   if (product.family === 'alpine') return `https://security.alpinelinux.org/vuln/${id}`;
   if (product.family === 'arch') return `https://security.archlinux.org/${id}`;
   if (product.family === 'oracle') return `https://linux.oracle.com/cve/${id}.html`;
+  // AlmaLinux and Rocky Linux publish advisories, not per-CVE pages.
+  if (product.family === 'alma' || product.family === 'rocky') return '';
   return `https://www.cve.org/CVERecord?id=${id}`;
 }
 // Records without a CNA title use the description's first sentence, kept short.
