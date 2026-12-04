@@ -368,7 +368,7 @@ async def loop(owner, step, label):
 class Watch(BaseModel):
     model_config = {"extra": "forbid"}
     id: str = Field(pattern=r"^CVE-\d{4}-\d{4,}$", max_length=32)
-    families: list[str] = Field(default_factory=list, max_length=5)
+    families: list[str] = Field(default_factory=list, max_length=len(FAMILIES))
 
     @field_validator("families")
     @classmethod

@@ -10,6 +10,7 @@ from backend.cache import RETENTION, Cache
 from backend.main import Service, create_app
 from backend.providers import (
     DEADLINES,
+    FAMILIES,
     PRODUCTS,
     NotPublished,
     Providers,
@@ -162,6 +163,8 @@ def test_watch_validation_rejects_notes_and_unknown_sources(setup):
         for cases in ([{"id": CVE, "families": ["unknown"]}], [{"id": CVE, "notes": "private"}], [{"id": "bad"}]):
             assert client.put(url, json={"cases": cases}).status_code == 422
         assert not providers.calls
+        every = [{"id": CVE, "families": sorted(FAMILIES)}]
+        assert client.put(url, json={"cases": every}).status_code == 200
 
 
 def test_source_failure_preserves_previous_evidence_and_timestamps(setup):
