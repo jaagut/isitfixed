@@ -16,7 +16,7 @@ do not imply affiliation or endorsement. Trademarks remain with their respective
 | `windows.svg`     | Drawn for this project from the standard four-pane geometry                                                                                    | MIT          |
 | `almalinux.svg`   | [Simple Icons](https://github.com/simple-icons/simple-icons)                                                                                   | CC0 1.0      |
 | `rockylinux.svg`  | [Simple Icons](https://github.com/simple-icons/simple-icons), from [Rocky Linux branding](https://github.com/rocky-linux/branding); recoloured | CC BY-SA 4.0 |
-| `oracle.svg`      | Drawn for this project from Oracle's rounded-rectangle mark                                                                                    | MIT          |
+| `oracle.svg`      | Drawn for this project: a neutral "OL" tile, since Oracle's logos need its written permission                                                  | MIT          |
 
 The Simple Icons licenses cover the SVG files, not the trademarks they depict. All logos are served locally; none
 are loaded from third-party sites.
