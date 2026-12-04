@@ -7,7 +7,7 @@ against a shared ``Budget``, so many concurrent downloads cannot add up to more 
 
 import asyncio
 import hashlib
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 
 from .errors import Busy, NotModified, TooLarge
 
@@ -59,47 +59,51 @@ def _check_declared(response, limit):
         raise TooLarge()
 
 
+@asynccontextmanager
+async def _stream(client, url, limit, validator, kwargs):
+    """Open a checked response; with a ``validator`` value the request is conditional (see ``read_limited``)."""
+    conditional = bool(validator and validator.value)
+    if conditional:
+        kwargs["headers"] = {CONDITIONS[validator.header]: validator.value}
+    async with client.stream("GET", url, **kwargs) as response:
+        if conditional and response.status_code == 304:
+            raise NotModified()
+        response.raise_for_status()
+        _check_declared(response, limit)
+        yield response
+        if validator:
+            validator.value = response.headers.get(validator.header)
+
+
 async def read_limited(client, url, *, limit, deadline=None, take=None, validator=None, **kwargs):
     """Return the (decoded) response body, raising ``TooLarge``, ``Busy`` or ``TimeoutError``.
 
     ``take(count)`` (from ``Budget.hold``) accounts for buffered bytes; the caller keeps holding them while it uses
     the result. ``deadline=None`` leaves the overall deadline to the caller. With a ``validator`` that has a value,
-    the request is conditional and an unchanged document raises ``NotModified``.
+    the request is conditional and an unchanged document raises ``NotModified``; a complete download replaces the
+    value with the response's.
     """
-    conditional = bool(validator and validator.value)
-    if conditional:
-        kwargs["headers"] = {CONDITIONS[validator.header]: validator.value}
-    async with asyncio.timeout(deadline):
-        async with client.stream("GET", url, **kwargs) as response:
-            if conditional and response.status_code == 304:
-                raise NotModified()
-            response.raise_for_status()
-            _check_declared(response, limit)
-            data = bytearray()
-            async for part in response.aiter_bytes():
-                if len(data) + len(part) > limit:
-                    raise TooLarge()
-                if take:
-                    take(2 * len(part))  # the buffer plus the final copy
-                data.extend(part)
-            if validator:
-                validator.value = response.headers.get(validator.header)
+    async with asyncio.timeout(deadline), _stream(client, url, limit, validator, kwargs) as response:
+        data = bytearray()
+        async for part in response.aiter_bytes():
+            if len(data) + len(part) > limit:
+                raise TooLarge()
+            if take:
+                take(2 * len(part))  # the buffer plus the final copy
+            data.extend(part)
     return bytes(data)
 
 
-async def download_to(client, url, target, *, limit, deadline=None, **kwargs):
-    """Stream the response into a writable binary file; return its SHA-256 hex digest."""
+async def download_to(client, url, target, *, limit, deadline=None, validator=None, **kwargs):
+    """Stream the response into a writable binary file; return its SHA-256 hex digest. ``validator``: see above."""
     digest = hashlib.sha256()
     size = 0
-    async with asyncio.timeout(deadline):
-        async with client.stream("GET", url, **kwargs) as response:
-            response.raise_for_status()
-            _check_declared(response, limit)
-            async for part in response.aiter_bytes():
-                size += len(part)
-                if size > limit:
-                    raise TooLarge()
-                digest.update(part)
-                target.write(part)
+    async with asyncio.timeout(deadline), _stream(client, url, limit, validator, kwargs) as response:
+        async for part in response.aiter_bytes():
+            size += len(part)
+            if size > limit:
+                raise TooLarge()
+            digest.update(part)
+            target.write(part)
     target.flush()
     return digest.hexdigest()

@@ -46,7 +46,8 @@ carried over to them.
   hold up a response.
 - Results stream to the browser as each area completes (`/api/cves/<id>/stream`, newline-delimited JSON).
 - Bulk Debian, Alpine, Arch and AlmaLinux indexes are kept in server memory for at most an hour; only normalized per-CVE results are
-  stored.
+  stored. After that hour, the server asks Debian, Alpine and AlmaLinux whether a feed changed and keeps an unchanged
+  index for another hour. Arch sends no validators, so its feed is fetched in full.
 - When the operator enables `MANUAL_REFRESH`, **Refresh data** forces an upstream refresh. Repeated requests share a
   60-second cooldown, and concurrent requests for the same CVE share one refresh. When it is disabled (the default), the
   button is hidden and the server rejects forced refreshes.
