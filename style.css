@@ -2897,6 +2897,69 @@ button.home-stat[aria-pressed='true'] {
   font-size: 10px;
   color: var(--text-faint);
 }
+.suggestion-intro {
+  padding: 0 20px 10px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px 12px 20px;
+  border-top: 1px solid var(--border-soft);
+}
+.suggestion-main {
+  flex: 1;
+  min-width: 0;
+}
+.suggestion-main small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggestion-main .suggestion-facts {
+  font-size: 11px;
+  color: var(--text-subtle);
+  white-space: normal;
+}
+.kev-badge {
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 650;
+  color: var(--affected-icon);
+  background: var(--affected-bg);
+  border: 1px solid var(--affected-border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.suggestion-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.suggestion-actions button {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.suggestion-actions .suggestion-dismiss {
+  border-color: transparent;
+  background: none;
+  padding: 6px 9px;
+  color: var(--text-muted);
+}
+.suggestion-more > summary {
+  padding: 10px 20px;
+  font-size: 12px;
+  color: var(--link);
+  border-top: 1px solid var(--border-soft);
+}
 .home-side {
   padding: 4px 0 10px;
   margin-bottom: 16px;

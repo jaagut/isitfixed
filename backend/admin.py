@@ -30,6 +30,7 @@ SOURCES = (
     "oracle",
     "tmds-agents",
     "tmds-ksp",
+    "discovery",
 )
 STYLESHEET = Path(__file__).with_name("admin.css")
 
@@ -217,12 +218,14 @@ SOURCE_LABELS = {
     "oracle": "Oracle Linux",
     "tmds-agents": "TMDS agents",
     "tmds-ksp": "TMDS KSP",
+    "discovery": "Suggestions",
 }
 WORKER_LABELS = {
     "refresh": "Case refresh",
     "maintenance": "Maintenance",
     "tmds-agents": "TMDS agent feed",
     "tmds-ksp": "TMDS kernel support",
+    "discovery": "Suggested CVEs",
 }
 KIND_LABELS = {"scheduled": "Scheduled", "on_demand": "On demand", "manual": "Manual"}
 BUDGETS = (

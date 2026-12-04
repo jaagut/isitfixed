@@ -1,6 +1,7 @@
 // Home page: hero with the open-case form, status filters, case lists,
 // recent activity and (with TMDS enabled) the TMDS inventory status. Pure.
 import { esc, ago, plural } from '../util.js';
+import { suggestions, epssPercent } from '../discovery.js';
 import { hasCaseUpdate } from '../cases.js';
 import {
   STATUS_ORDER,
@@ -150,6 +151,75 @@ function homeInventory(ctx) {
   ].join('');
 }
 
+const SHOWN_SUGGESTIONS = 6;
+// KEV dates are calendar days (no time zone), so they are formatted as given, not in local time.
+const kevDay = (d) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+function suggestionRow(x) {
+  const badge = x.ransomware
+    ? '<span class="kev-badge" title="CISA knows of use in ransomware campaigns">Ransomware</span>'
+    : '';
+  const facts = [
+    `Added to KEV ${esc(kevDay(x.added))}`,
+    x.epss
+      ? `<span title="FIRST EPSS: predicted probability of exploitation in the next 30 days. A prediction, not evidence.">EPSS ${esc(epssPercent(x.epss.score))} predicted</span>`
+      : '',
+  ].filter(Boolean);
+  return [
+    '<div class="suggestion">',
+    '<div class="suggestion-main">',
+    `<span class="home-case-id">${x.id}${badge}</span>`,
+    `<small>${esc(x.title || 'No title published')}</small>`,
+    `<small class="suggestion-facts">${facts.join(' · ')}</small>`,
+    '</div>',
+    '<div class="suggestion-actions">',
+    `<button type="button" data-track="${x.id}" aria-label="Track ${x.id}">Track</button>`,
+    `<button type="button" class="suggestion-dismiss" data-dismiss="${x.id}" aria-label="Dismiss ${x.id}" title="Dismiss">×</button>`,
+    '</div>',
+    '</div>',
+  ].join('');
+}
+
+// Recent KEV additions worth tracking; hidden when suggestions are off here or on the server.
+function homeSuggestions(ctx) {
+  const { state, config, discovery } = ctx;
+  if (!config.discovery || !state.suggest || !discovery) return '';
+  const { data, error } = discovery;
+  let body;
+  if (!data) body = `<p class="muted home-empty">${error ? 'Unavailable right now.' : 'Loading…'}</p>`;
+  else {
+    const list = suggestions(data, state);
+    const rows = list.slice(0, SHOWN_SUGGESTIONS).map(suggestionRow).join('');
+    const more = list.length - SHOWN_SUGGESTIONS;
+    body =
+      rows +
+      (more > 0
+        ? `<details class="suggestion-more" data-detail="suggestions"><summary>${plural(more, 'more suggestion')}</summary>${list.slice(SHOWN_SUGGESTIONS).map(suggestionRow).join('')}</details>`
+        : '');
+    if (!list.length)
+      body = `<p class="muted home-empty">${
+        data.error
+          ? 'Suggestions could not be refreshed right now.'
+          : data.checked
+            ? 'Nothing new right now.'
+            : 'Not checked yet.'
+      }</p>`;
+  }
+  const days = Number(data?.windowDays) || 14;
+  return [
+    '<section class="panel home-list home-suggestions"><h2>Suggested CVEs</h2>',
+    `<p class="muted suggestion-intro">Known to be exploited: CVEs that CISA added to its Known Exploited Vulnerabilities catalog in the last ${days} days. They may not affect your systems; track one to see what your vendors say.</p>`,
+    body,
+    '</section>',
+  ].join('');
+}
+
 export function renderHome(ctx, filter) {
   const { state } = ctx;
   const open = state.cases.filter((c) => !c.archived),
@@ -180,7 +250,7 @@ export function renderHome(ctx, filter) {
     homeHero(open, attention, statuses, ctx),
     open.length ? homeStats(counts, filter, open, state) : '',
     '<div class="home-grid">',
-    `<div>${lists}${open.length ? '' : howItWorks(ctx.tmdsOn)}</div>`,
+    `<div>${lists}${open.length ? '' : howItWorks(ctx.tmdsOn)}${homeSuggestions(ctx)}</div>`,
     `<aside>${homeActivity(ctx)}${homeInventory(ctx)}</aside>`,
     '</div>',
   ].join('');

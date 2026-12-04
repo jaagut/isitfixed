@@ -211,7 +211,7 @@ def test_api_returns_the_contract_shape(tmp_path):
 
 
 def test_tmds_disabled_starts_no_tmds_jobs_and_reports_disabled(tmp_path):
-    settings = Settings(admin_port=None, tmds_enabled=False)
+    settings = Settings(admin_port=None, tmds_enabled=False, discovery_enabled=False)
     with TestClient(create_app(tmp_path / "off.sqlite3", settings=settings)) as client:
         assert client.get("/api/tmds").json() == {"enabled": False}
         assert set(client.app.state.workers) == {"refresh", "maintenance"}

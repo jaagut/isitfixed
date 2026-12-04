@@ -23,7 +23,7 @@ It shows:
 - refreshes in the last ~1 hour, ~24 hours and 14 days, split into scheduled (background), on-demand (lookups) and
   manual (**Refresh data**);
 - upstream fetches and failures per source (`record`, `rhel`, `sles`, `ubuntu`, `debian`, `alpine`, `arch`, `alma`, `rocky`,
-  `oracle`, `tmds-agents`, `tmds-ksp`) with the last sanitized error, its time and the current backoff;
+  `oracle`, `tmds-agents`, `tmds-ksp`, `discovery`) with the last sanitized error, its time and the current backoff;
 - HTTP 429 responses per rate-limit budget;
 - Trend Micro inventory status (last success and attempt, error, number of agent releases, KSP platforms and kernels);
 - process memory (RSS) and CPU, container memory usage and limit (cgroup v2), database size, free space on the data

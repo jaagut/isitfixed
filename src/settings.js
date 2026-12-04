@@ -87,7 +87,7 @@ function osChooser(el, app) {
 }
 
 /**
- * @param app {getState, getConfig, save, render, applyTheme, toast, setTmds(on), defaultsChanged(), restore(next)}
+ * @param app {getState, getConfig, save, render, applyTheme, toast, setTmds(on), setSuggest(on), defaultsChanged(), restore(next)}
  * @returns {{open(): void, sync(): void, chooseOs(): void}}
  */
 export function setupSettings(app) {
@@ -116,6 +116,7 @@ export function setupSettings(app) {
     app.save();
     app.render();
   };
+  $('#suggest-toggle').onchange = (e) => app.setSuggest(e.target.checked);
   $('#auto-refresh').onchange = (e) => {
     app.getState().auto = e.target.checked;
     app.save();
@@ -182,6 +183,9 @@ export function setupSettings(app) {
     $('#tmds-toggle').checked = config.tmds && state.tmds !== false;
     $('#tmds-toggle').disabled = !config.tmds;
     $('#tmds-server-off').hidden = config.tmds;
+    $('#suggest-toggle').checked = config.discovery && state.suggest;
+    $('#suggest-toggle').disabled = !config.discovery;
+    $('#suggest-server-off').hidden = config.discovery;
     notificationStatus();
   }
   return {
