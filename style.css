@@ -176,6 +176,9 @@
   --logo-ubuntu: invert(46%) sepia(78%) saturate(2570%) hue-rotate(346deg);
   --logo-alpine: invert(20%) sepia(37%) saturate(1690%) hue-rotate(163deg);
   --logo-arch: invert(51%) sepia(61%) saturate(7409%) hue-rotate(179deg) brightness(107%) contrast(82%);
+  --logo-alma: none;
+  --logo-rocky: none;
+  --logo-oracle: none;
   --logo-windows: none;
 }
 
@@ -322,6 +325,9 @@
   --logo-ubuntu: invert(46%) sepia(78%) saturate(2570%) hue-rotate(346deg) brightness(110%);
   --logo-alpine: invert(20%) sepia(37%) saturate(1690%) hue-rotate(163deg) brightness(230%);
   --logo-arch: invert(51%) sepia(61%) saturate(7409%) hue-rotate(179deg) brightness(115%) contrast(82%);
+  --logo-alma: invert(90%);
+  --logo-rocky: brightness(115%);
+  --logo-oracle: brightness(125%);
   --logo-windows: brightness(125%);
 }
 @media (prefers-color-scheme: dark) {
@@ -467,6 +473,9 @@
     --logo-ubuntu: invert(46%) sepia(78%) saturate(2570%) hue-rotate(346deg) brightness(110%);
     --logo-alpine: invert(20%) sepia(37%) saturate(1690%) hue-rotate(163deg) brightness(230%);
     --logo-arch: invert(51%) sepia(61%) saturate(7409%) hue-rotate(179deg) brightness(115%) contrast(82%);
+    --logo-alma: invert(90%);
+    --logo-rocky: brightness(115%);
+    --logo-oracle: brightness(125%);
     --logo-windows: brightness(125%);
   }
 }
@@ -2051,6 +2060,15 @@ span.product-name {
 }
 .logo-windows {
   filter: var(--logo-windows);
+}
+.logo-alma {
+  filter: var(--logo-alma);
+}
+.logo-rocky {
+  filter: var(--logo-rocky);
+}
+.logo-oracle {
+  filter: var(--logo-oracle);
 }
 .product-row {
   display: grid;

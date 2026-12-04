@@ -44,7 +44,7 @@ The body also carries `version` (from `pyproject.toml`) and `commit`, the full G
 
 ## `GET /api/cves/{id}`
 
-`families` is a comma-separated subset of `rhel`, `sles`, `debian`, `ubuntu`, `alpine` and `arch`; an empty selection still
+`families` is a comma-separated subset of `rhel`, `sles`, `debian`, `ubuntu`, `alpine`, `arch`, `alma`, `rocky` and `oracle`; an empty selection still
 returns the CVE record. The response contains the CVE record, normalized `vendorData.evidence`, per-source URLs, fetch
 timestamps and errors, and cache metadata (`watched`, `expiresAt`, `lastAttempt`, `retentionDays`, `refreshAfter`,
 `nextRefresh`). This endpoint alone does not register a watch.

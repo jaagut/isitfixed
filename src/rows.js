@@ -3,7 +3,7 @@
 // page and by the actionable-change fingerprint.
 import { assess, assessmentStatus, splitPackage, suseAdvisories, vendorName } from './data.js';
 
-export const FEED_FAMILIES = new Set(['rhel', 'sles', 'debian', 'ubuntu', 'alpine', 'arch']);
+export const FEED_FAMILIES = new Set(['rhel', 'sles', 'debian', 'ubuntu', 'alpine', 'arch', 'alma', 'rocky', 'oracle']);
 export const CNA_SOURCE = 'CNA statement';
 
 // Kernel and runtime packages first; debug, devel and doc builds last.
@@ -116,8 +116,9 @@ function explanation(c, p, a, status) {
   if (s.error) return 'Source unavailable; see Sources';
   if (s.notPublished) return `${vendor} has not published this CVE yet`;
   if (!s.checked) return '';
-  if (p.family === 'alpine') return 'Alpine lists only fixed packages; no fix recorded';
   if (p.family === 'arch') return 'Not in the Arch security tracker';
+  // Fix-only sources: absence of a fix does not mean unaffected.
+  if (['alpine', 'alma', 'rocky'].includes(p.family)) return `${vendor} lists only fixed packages; no fix recorded`;
   return `Not listed by ${vendor} for this version`;
 }
 

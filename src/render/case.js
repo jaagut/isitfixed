@@ -213,7 +213,7 @@ function sourceRef(c, p, name) {
   return sourceLink(isSafeURL(feed) ? feed : vendorURL(p, c.id), name);
 }
 function advisoryLabel(url) {
-  const last = String(url).split('/').filter(Boolean).pop() || String(url);
+  const last = (String(url).split('/').filter(Boolean).pop() || String(url)).replace(/\.html$/, '');
   try {
     return esc(decodeURIComponent(last));
   } catch {
@@ -229,7 +229,8 @@ function rowAdvisories(c, p, row) {
   const advisories = own.length
     ? own
     : row.documentAdvisories.filter((a) => isSafeURL(a.url)).map((a) => ({ url: a.url, label: esc(a.label) }));
-  const vendorPage = externalLink(safeURL(vendorURL(p, c.id)), `${esc(vendorName(p))} CVE page ↗`);
+  const page = vendorURL(p, c.id);
+  const vendorPage = page ? externalLink(safeURL(page), `${esc(vendorName(p))} CVE page ↗`) : '';
   if (!advisories.length) return `<div class="row-advisories">${vendorPage}</div>`;
   const link = (a) => externalLink(safeURL(a.url), `${a.label} ↗`);
   const extra = advisories.slice(2);
@@ -316,7 +317,8 @@ function mitigationFact(c, p, mitigations, row) {
           return [...new Set(advisories)]
             .map((url) => externalLink(safeURL(url), `${advisoryLabel(url)} ↗`))
             .join(', ');
-        if (name !== CNA_SOURCE) return externalLink(safeURL(vendorURL(p, c.id)), `${esc(vendorName(p))} CVE page ↗`);
+        if (name !== CNA_SOURCE && vendorURL(p, c.id))
+          return externalLink(safeURL(vendorURL(p, c.id)), `${esc(vendorName(p))} CVE page ↗`);
         return sourceRef(c, p, name);
       })
       .join(', ');

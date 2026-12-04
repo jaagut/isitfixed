@@ -20,16 +20,21 @@ __all__ = ["DEADLINES", "FAMILIES", "HOUR", "PRODUCTS", "NotPublished", "Provide
 HOUR = 3600
 logger = logging.getLogger("isitfixed.providers")
 # Per-CVE documents should answer quickly; bulk feeds are large shared downloads.
-DEADLINES = {"record": 30, "rhel": 30, "sles": 30, "ubuntu": 30, "debian": 150, "alpine": 150, "arch": 150}
+DEADLINES = {
+    **dict.fromkeys(("record", "rhel", "sles", "ubuntu", "oracle", "rocky"), 30),
+    **dict.fromkeys(("debian", "alpine", "arch", "alma"), 150),
+}
 # Overall limits for one shared download, independent of how long any requester waits for it.
 DOCUMENT_DEADLINE, BULK_DEADLINE = 30, 150
 DOCUMENT_LIMIT = 128 * MIB
-# Memory: per-CVE documents and the Alpine and Arch feeds are buffered in memory and share one byte budget; at most a
-# few documents download at once. Bulk feeds are fetched one at a time; the Debian dump (~90 MB) is spooled to disk and
-# indexed by a child process (feedindex.py), and only compact per-CVE indexes are kept for up to an hour.
+# Memory: per-CVE documents and the Alpine and Arch feeds are buffered in memory and share one byte budget; at most a few documents
+# download at once. Bulk feeds are fetched one at a time; the Debian dump (~90 MB) and the AlmaLinux errata (up to
+# ~50 MB per release) are spooled to disk and indexed by a child process (feedindex.py), and only compact per-CVE
+# indexes are kept for up to an hour.
 IN_FLIGHT_LIMIT = 192 * MIB
 DOCUMENT_CONCURRENCY = 6
 DEBIAN_LIMIT = 512 * MIB  # on disk
+ALMALINUX_LIMIT = 256 * MIB  # on disk
 ALPINE_LIMIT = 32 * MIB
 ARCH_LIMIT = 16 * MIB
 INDEX_LIMIT = 64 * MIB  # compact Debian index returned by the child process
@@ -47,6 +52,15 @@ ALPINE_URL = "https://secdb.alpinelinux.org/"
 # The per-CVE JSON has no status, only group IDs; the bulk list (~1 MB) has every group with its status and versions.
 ARCH_URL = "https://security.archlinux.org/issues/all.json"
 ARCH_PAGE = "https://security.archlinux.org/{}"
+# AlmaLinux publishes all errata of a release as one document; it has no per-CVE source.
+ALMALINUX_URL = "https://errata.almalinux.org/{}/errata.json"
+ALMALINUX_PAGE = "https://errata.almalinux.org/{}/{}.html"
+# Rocky Linux errata (Apollo) answer per CVE with every advisory that lists it; 100 is the largest page.
+ROCKY_URL = "https://apollo.build.resf.org/api/v3/advisories/?cve={}&size=100"
+ROCKY_PAGE = "https://errata.rockylinux.org/{}"
+ROCKY_ADVISORY = re.compile(r"^RL[SBE]A-\d{4}:\d+$")
+ROCKY_PRODUCT = re.compile(r"^Rocky Linux (\d+)\b")
+ORACLE_URL = "https://linux.oracle.com/csaf/beta/vex/{}/{}.json"
 # SUSE files each CVE document under the year it was first generated (2023 for the initial export), not the CVE's year:
 # CVE-2023-0011 is in 2024/. The index lists every document (~2 MB); only CVEs outside the guessed folder are kept.
 SUSE_URL = "https://ftp.suse.com/pub/projects/security/csaf-vex/"
@@ -67,7 +81,7 @@ NO_MITIGATION = re.compile(
 NO_FIX = ("no_fix_planned", "none_available")
 
 
-FAMILIES = {"rhel", "sles", "debian", "ubuntu", "alpine", "arch"}
+FAMILIES = {"rhel", "sles", "debian", "ubuntu", "alpine", "arch", "alma", "rocky", "oracle"}
 PRODUCTS = {
     **{
         f"rhel{v}": ("rhel", re.compile(rf"\bred hat enterprise linux(?: {v}\b|[^()]*\(v\. {v}\))", re.I))
@@ -81,7 +95,11 @@ PRODUCTS = {
     },
     **{f"alpine{v.replace('.', '')}": ("alpine", v) for v in ("3.20", "3.21", "3.22", "3.23", "3.24")},
     "arch": ("arch", None),  # rolling release
+    **{f"alma{v}": ("alma", v) for v in (8, 9, 10)},
+    **{f"rocky{v}": ("rocky", str(v)) for v in (8, 9, 10)},
+    **{f"oracle{v}": ("oracle", re.compile(rf"\boracle linux {v}\b", re.I)) for v in (8, 9, 10)},
 }
+CSAF_SOURCES = {"rhel": "Red Hat VEX", "sles": "SUSE CSAF", "oracle": "Oracle VEX"}
 
 
 def evidence(name, status, source, **kwargs):
@@ -108,7 +126,8 @@ def csaf(doc, cve, family):
             context = (*path, branch.get("name", ""))
             if product := branch.get("product"):
                 pid = product["product_id"]
-                short[pid] = product.get("name", branch.get("name", ""))
+                # Oracle names each product after the release; its branch names the source package build.
+                short[pid] = branch["name"] if family == "oracle" else product.get("name", branch.get("name", ""))
                 names[pid] = " ".join((*context, short[pid]))
             walk(branch.get("branches", []), context)
 
@@ -134,7 +153,7 @@ def csaf(doc, cve, family):
         return names.get(pid, pid.replace("_", " "))
 
     groups = {g["group_id"]: g.get("product_ids", []) for g in tree.get("product_groups", [])}
-    source = "Red Hat VEX" if family == "rhel" else "SUSE CSAF"
+    source = CSAF_SOURCES[family]
     result, images = {}, set()
     for product, (group, pattern) in PRODUCTS.items():
         if group != family:
@@ -196,7 +215,8 @@ def csaf(doc, cve, family):
                         else "Recommended build; no explicit vendor-fix remediation published."
                     )
                 items.append(item)
-        result[product] = items
+        # Oracle lists every binary package of a build; they share one entry.
+        result[product] = list({json.dumps(item, sort_keys=True): item for item in items}.values())
     metadata = {"sourceUpdated": doc.get("document", {}).get("tracking", {}).get("current_release_date")}
     if images:
         metadata["excludedImages"] = len(images)
@@ -428,6 +448,52 @@ def arch(doc, cve):
     return arch_evidence(arch_index(doc).get(cve, []))
 
 
+def rpm_fixes(entries, source, page):
+    """Fixed evidence from advisory ``entries`` ``(advisory, package, build)``; one entry per build."""
+    builds = {}
+    for advisory, package, build in entries:
+        builds.setdefault((package, build), []).append(page(advisory))
+    items = []
+    for (package, build), links in builds.items():
+        item = evidence(package, "fixed", source)
+        item.update(fix=[build], links=list(dict.fromkeys(links)))
+        items.append(item)
+    return items
+
+
+def almalinux_evidence(entries, version):
+    return rpm_fixes(
+        entries, "AlmaLinux errata", lambda advisory: ALMALINUX_PAGE.format(version, advisory.replace(":", "-"))
+    )
+
+
+def rocky(doc, cve):
+    """Evidence per Rocky Linux product from the Apollo advisories that list the CVE (fix records only)."""
+    advisories = doc.get("advisories") if isinstance(doc, dict) else None
+    if not isinstance(advisories, list):
+        raise ValueError("Unexpected Rocky Linux errata response")
+    entries = {}
+    for advisory in advisories:
+        name = advisory.get("name") if isinstance(advisory, dict) else None
+        if not isinstance(name, str) or not ROCKY_ADVISORY.match(name):
+            continue
+        if cve not in {c.get("cve") for c in advisory.get("cves") or [] if isinstance(c, dict)}:
+            continue
+        for package in advisory.get("packages") or []:
+            nevra, release = package.get("nevra"), ROCKY_PRODUCT.match(package.get("product_name") or "")
+            if not release or not isinstance(nevra, str) or not nevra.endswith(".src.rpm"):
+                continue
+            build = nevra.removesuffix(".src.rpm")
+            if package.get("module_name") and package.get("module_stream"):
+                build += f" ({package['module_name']}:{package['module_stream']})"
+            entries.setdefault(release[1], []).append((name, package.get("package_name") or build, build))
+    return {
+        product: rpm_fixes(entries.get(version, []), "Rocky Linux errata", ROCKY_PAGE.format)
+        for product, (family, version) in PRODUCTS.items()
+        if family == "rocky"
+    }
+
+
 async def _read_capped(stream, limit):
     data = bytearray()
     while chunk := await stream.read(1 << 20):
@@ -483,12 +549,14 @@ class Providers:
         async def download():
             async with asyncio.timeout(BULK_DEADLINE), self.bulk:
                 index = await (
-                    self._debian_index(url)
+                    self._spooled_index(url, "debian", DEBIAN_LIMIT, *debian_codes())
                     if kind == "debian"
                     else self._advisory_index(url)
                     if kind == "debian-advisories"
                     else self._arch_index(url)
                     if kind == "arch"
+                    else self._spooled_index(url, "almalinux", ALMALINUX_LIMIT)
+                    if kind == "almalinux"
                     else self._alpine_index(url)
                 )
             self.feeds[url] = (index, self.clock())
@@ -543,17 +611,17 @@ class Providers:
             data = await read_limited(self.client, url, limit=ARCH_LIMIT, take=take)
             return await asyncio.to_thread(lambda: arch_index(json.loads(data)))
 
-    async def _debian_index(self, url):
+    async def _spooled_index(self, url, kind, limit, *codes):
         with tempfile.NamedTemporaryFile(prefix="isitfixed-feed-", suffix=".json", dir=self.spool_dir) as spool:
-            await download_to(self.client, url, spool, limit=DEBIAN_LIMIT)
+            await download_to(self.client, url, spool, limit=limit)
             process = await asyncio.create_subprocess_exec(
                 sys.executable,
                 "-I",
                 "-S",
                 str(INDEXER),
-                "debian",
+                kind,
                 spool.name,
-                *debian_codes(),
+                *codes,
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
@@ -561,7 +629,7 @@ class Providers:
             try:
                 output = await _read_capped(process.stdout, INDEX_LIMIT)
                 if await process.wait() != 0:
-                    raise ValueError("Debian tracker data could not be indexed")
+                    raise ValueError("Vendor data could not be indexed")
             finally:
                 if process.returncode is None:
                     process.kill()
@@ -593,18 +661,17 @@ class Providers:
     async def vendor(self, family, cve):
         year = cve.split("-")[1]
         metadata = {}
-        if family in ("rhel", "sles"):
+        if family in CSAF_SOURCES:
             url = (
                 f"https://security.access.redhat.com/data/csaf/v2/vex/{year}/{cve.lower()}.json"
                 if family == "rhel"
+                else ORACLE_URL.format(year, cve.lower())
+                if family == "oracle"
                 else await self.suse_url(cve)
             )
+            vendor = {"rhel": "Red Hat", "sles": "SUSE", "oracle": "Oracle"}[family]
             result, metadata = csaf(
-                await self.get_document(
-                    url, f"{'Red Hat' if family == 'rhel' else 'SUSE'} has not published a document for this CVE yet."
-                ),
-                cve,
-                family,
+                await self.get_document(url, f"{vendor} has not published a document for this CVE yet."), cve, family
             )
         elif family == "ubuntu":
             url = f"https://ubuntu.com/security/cves/{cve}.json"
@@ -627,6 +694,15 @@ class Providers:
         elif family == "arch":
             url = ARCH_URL
             result = {"arch": arch_evidence((await self.get_feed(url, "arch")).get(cve, []))}
+        elif family == "alma":
+            url, result = "https://errata.almalinux.org/", {}
+            for product, (group, version) in PRODUCTS.items():
+                if group == "alma":
+                    entries = (await self.get_feed(ALMALINUX_URL.format(version), "almalinux")).get(cve)
+                    result[product] = almalinux_evidence(json.loads(entries) if entries else [], version)
+        elif family == "rocky":
+            url = ROCKY_URL.format(cve)
+            result = rocky(await self.get_json(url), cve)
         else:
             raise ValueError("Unsupported vendor")
         return result, dict(url=url, checked=int(self.clock() * 1000), mode="API cache", **metadata)

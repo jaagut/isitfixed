@@ -356,3 +356,29 @@ test('SLES rows and the SUSE source card list SUSE-SU updates, not Liberty Linux
   assert.doesNotMatch(card, />RHSA-2026:93412/);
   assert.doesNotMatch(card, /href="javascript/);
 });
+
+test('RHEL derivative rows name their advisories; only Oracle has a CVE page', () => {
+  const fixed = (link) => [
+    { ...ubuntuEntry('libxml2', 'fixed', { fix: ['libxml2-2.9.13-10.el9_6'], links: [link] }), source: 'Errata' },
+  ];
+  const derivatives = {
+    ...structuredClone(c),
+    products: ['alma9', 'rocky9', 'oracle9'],
+    vendorData: {
+      id: ID,
+      evidence: {
+        alma9: fixed('https://errata.almalinux.org/9/ALSA-2025-10699.html'),
+        rocky9: fixed('https://errata.rockylinux.org/RLSA-2025:10699'),
+        oracle9: fixed('https://linux.oracle.com/errata/ELSA-2025-10699.html'),
+      },
+      sources: { alma: { checked: NOW }, rocky: { checked: NOW }, oracle: { checked: NOW } },
+    },
+  };
+  const html = renderCase(derivatives, ctx());
+  assert.match(rowHTML(html, 'alma9'), />ALSA-2025-10699 ↗<\/a><\/span><\/div>/);
+  assert.match(rowHTML(html, 'rocky9'), />RLSA-2025:10699 ↗<\/a><\/span><\/div>/);
+  assert.match(
+    rowHTML(html, 'oracle9'),
+    />ELSA-2025-10699 ↗<\/a><\/span><a href="https:\/\/linux\.oracle\.com\/cve\/CVE-2024-1086\.html" [^>]*>Oracle CVE page ↗<\/a>/,
+  );
+});

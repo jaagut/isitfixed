@@ -1,10 +1,10 @@
 """Compact bulk vendor feeds into per-CVE indexes.
 
-The Debian security tracker dump is ~90 MB of JSON and decodes to several hundred MB of Python objects. The app runs
-this module as a short-lived child process (``python -I -S feedindex.py debian <file> <codename>...``), so that peak
-and the allocator fragmentation it leaves behind stay out of the long-running server; only the compact index (one
-line per CVE: ``CVE-ID<TAB>[[package, codename, status, fixed_version, nodsa, nodsa_reason, urgency,
-next_point_update], ...]``) comes back. The functions are also imported by the app. Standard library only: the child
+The Debian security tracker dump (~90 MB of JSON) and the AlmaLinux errata (up to ~50 MB per release) decode to
+several hundred MB of Python objects. The app runs this module as a short-lived child process (``python -I -S
+feedindex.py debian <file> <codename>...`` or ``... almalinux <file>``), so that peak and the allocator fragmentation
+it leaves behind stay out of the long-running server; only the compact index (one line per CVE: ``CVE-ID<TAB>`` and
+the JSON entries) comes back. The functions are also imported by the app. Standard library only: the child
 runs without site-packages.
 """
 
@@ -101,13 +101,45 @@ def arch_index(doc):
     return index
 
 
+ALMALINUX_ADVISORY = re.compile(r"^AL[SBE]A-\d{4}:\d+$")
+
+
+def almalinux_index(doc):
+    """``{cve: [[advisory, package, build], ...]}`` from one AlmaLinux release's errata.json.
+
+    ``build`` is the source package's name-version-release, followed by `` (module:stream)`` for modular packages.
+    """
+    if not isinstance(doc, list):
+        raise ValueError("AlmaLinux errata are not a list")
+    index = {}
+    for erratum in doc:
+        advisory = erratum.get("updateinfo_id") if isinstance(erratum, dict) else None
+        if not isinstance(advisory, str) or not ALMALINUX_ADVISORY.match(advisory):
+            continue
+        cves = {r.get("id") for r in erratum.get("references") or [] if isinstance(r, dict) and r.get("type") == "cve"}
+        pkglist = erratum.get("pkglist") or {}
+        module = pkglist.get("module") or {}
+        stream = f" ({module['name']}:{module['stream']})" if module.get("name") and module.get("stream") else ""
+        builds = {}
+        for package in pkglist.get("packages") or []:
+            src = package.get("src") if isinstance(package, dict) else None
+            if isinstance(src, str) and src.endswith(".src.rpm"):
+                build = src.removesuffix(".src.rpm")
+                builds[build + stream] = build.rsplit("-", 2)[0]
+        for cve in cves:
+            if isinstance(cve, str) and cve.startswith("CVE-"):
+                index.setdefault(cve, []).extend([advisory, name, build] for build, name in builds.items())
+    return index
+
+
 def main(argv):
     kind, path, *codes = argv
-    if kind != "debian" or not codes:
+    if (kind, bool(codes)) not in (("debian", True), ("almalinux", False)):
         return 2
     try:
         with open(path, "rb") as source:
-            index = debian_index(json.load(source), codes)
+            doc = json.load(source)
+            index = debian_index(doc, codes) if kind == "debian" else almalinux_index(doc)
     except (ValueError, UnicodeDecodeError):
         return 3
     out = sys.stdout

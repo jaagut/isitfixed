@@ -148,6 +148,9 @@ test('explanations name who has not decided and why a row has no data', () => {
   assert.equal(row('debian12', []).explanation, 'Not listed by Debian for this version');
   assert.equal(row('alpine322', []).explanation, 'Alpine lists only fixed packages; no fix recorded');
   assert.equal(row('arch', []).explanation, 'Not in the Arch security tracker');
+  assert.equal(row('alma9', []).explanation, 'AlmaLinux lists only fixed packages; no fix recorded');
+  assert.equal(row('rocky10', []).explanation, 'Rocky Linux lists only fixed packages; no fix recorded');
+  assert.equal(row('oracle8', []).explanation, 'Not listed by Oracle for this version');
   assert.equal(
     row('sles15', [], { checked: 1, error: 'Vendor source unavailable' }).explanation,
     'Source unavailable; see Sources',
@@ -184,4 +187,18 @@ test('SLES rows carry SUSE-SU document advisories only', () => {
     row('rhel9', [], { checked: 1, advisories: [{ url: 'https://x.test', label: 'SUSE-SU-1' }] }).documentAdvisories,
     [],
   );
+});
+
+test('RHEL derivatives never take Red Hat evidence', () => {
+  const rhel = [entry('openssh', 'fixed', { fix: ['openssh-8.7p1-38.el9_4.1'] })];
+  for (const id of ['alma9', 'rocky9', 'oracle9']) {
+    const a = rowAssessment(
+      { id: ID, vendorData: { evidence: { rhel9: rhel }, sources: { [product(id).family]: { checked: 1 } } } },
+      product(id),
+    );
+    assert.equal(a.status, 'unknown', id);
+    assert.deepEqual(a.fixes, [], id);
+  }
+  const fixed = row('rocky9', [entry('libxml2', 'fixed', { fix: ['libxml2-0:2.9.13-10.el9_6'] })]);
+  assert.deepEqual(fixed.fixes, ['libxml2-2.9.13-10.el9_6']);
 });

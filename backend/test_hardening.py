@@ -822,7 +822,9 @@ def test_oversized_indexer_stdout_does_not_deadlock_cleanup(tmp_path, monkeypatc
     async def run():
         async with httpx.AsyncClient() as client:
             with pytest.raises(TooLarge):
-                await asyncio.wait_for(Providers(client)._debian_index("https://example.org/feed"), timeout=3)
+                await asyncio.wait_for(
+                    Providers(client)._spooled_index("https://example.org/feed", "debian", 1024, "bookworm"), timeout=3
+                )
 
     asyncio.run(run())
 

@@ -647,3 +647,60 @@ def test_deadline_keeps_completed_source_errors_while_another_source_is_pending(
             cache.close()
 
     asyncio.run(run())
+
+
+def test_rhel_derivatives_use_their_own_fixed_sources(tmp_path):
+    fixtures = Path(__file__).parent / "fixtures"
+    oracle_doc = json.loads((fixtures / "oracle-cve-2024-6387.json").read_text())
+    rocky_doc = json.loads((fixtures / "rocky-cve-2025-49794.json").read_text())
+    alma_doc = json.loads((fixtures / "almalinux-9-errata.json").read_text())
+    calls = []
+
+    async def handler(request):
+        url = str(request.url)
+        calls.append(url)
+        if url == "https://linux.oracle.com/csaf/beta/vex/2024/cve-2024-6387.json":
+            return httpx.Response(200, json=oracle_doc)
+        if url.startswith("https://linux.oracle.com/"):
+            return httpx.Response(404)
+        if url == "https://apollo.build.resf.org/api/v3/advisories/?cve=CVE-2025-49794&size=100":
+            return httpx.Response(200, json=rocky_doc)
+        if url == "https://errata.almalinux.org/9/errata.json":
+            return httpx.Response(200, json=alma_doc)
+        if url.startswith("https://errata.almalinux.org/"):
+            return httpx.Response(200, json=[])
+        return httpx.Response(500)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            provider = Providers(client, Clock(), spool_dir=tmp_path)
+            result, _ = await provider.vendor("oracle", "CVE-2024-6387")
+            assert [e["status"] for e in result["oracle9"]] == ["fixed", "fixed"]
+            with pytest.raises(NotPublished):
+                await provider.vendor("oracle", "CVE-2024-6388")
+            result, metadata = await provider.vendor("rocky", "CVE-2025-49794")
+            assert metadata["url"].startswith("https://apollo.build.resf.org/")
+            assert result["rocky9"][0]["fix"] == ["libxml2-0:2.9.13-10.el9_6"]
+            result, metadata = await provider.vendor("alma", "CVE-2025-49794")
+            assert result["alma8"] == result["alma10"] == []
+            assert result["alma9"][0]["fix"] == ["libxml2-2.9.13-10.el9_6"]
+            assert not list(tmp_path.iterdir())  # the spooled downloads are removed
+            await provider.vendor("alma", "CVE-2024-6387")
+            assert sum(u.startswith("https://errata.almalinux.org/") for u in calls) == 3  # indexes are reused
+
+    asyncio.run(run())
+
+
+def test_invalid_rhel_derivative_data_is_a_source_error(tmp_path):
+    async def handler(request):
+        return httpx.Response(200, json={"detail": "unexpected"})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            provider = Providers(client, Clock(), spool_dir=tmp_path)
+            for family in ("rocky", "alma"):
+                with pytest.raises(ValueError):
+                    await provider.vendor(family, CVE)
+            assert not provider.feeds
+
+    asyncio.run(run())

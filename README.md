@@ -10,14 +10,15 @@ place. The server keeps the vendor data current; your cases stay in your browser
 
 > **Disclaimer.** Is It Fixed is an informational tool. Data comes from public vendor sources and may be incomplete,
 > delayed or wrong. No warranty — use at your own discretion and verify with the vendor before acting. Not affiliated
-> with or endorsed by Red Hat, SUSE, Canonical, Debian, Alpine, Arch Linux, Microsoft or Trend Micro.
+> with or endorsed by Red Hat, SUSE, Canonical, Debian, Alpine, Arch Linux, AlmaLinux, Rocky Linux, Oracle, Microsoft or Trend Micro.
 
 ## Features
 
 - **One case per CVE.** CVE record, CVSS scores, vendor status per OS version, fixed packages, advisories and
   mitigations, with links to the vendor pages.
-- **Vendor evidence** from Red Hat (CSAF/VEX), SUSE (CSAF/VEX), Ubuntu, Debian, Alpine and Arch
-  Linux, plus Microsoft fixed builds from the CVE record. Missing evidence is shown as **No data**, never as "not affected".
+- **Vendor evidence** from Red Hat (CSAF/VEX), SUSE (CSAF/VEX), Ubuntu, Debian, Alpine, Arch Linux, AlmaLinux, Rocky Linux and
+  Oracle Linux (CSAF/VEX), plus Microsoft fixed builds
+  from the CVE record. Missing evidence is shown as **No data**, never as "not affected".
 - **Stays current, without noise.** The server refreshes every watched CVE hourly, also while your browser is closed.
   Cases are marked **New** (with optional desktop notifications) only for changes worth acting on: a status change, a
   newly published fix or mitigation, TMDS Agent or Kernel Support Package support becoming available, or a rejected CVE.
@@ -136,6 +137,9 @@ Operators publish their own imprint and privacy policy; German templates with En
 | [Debian DSA/DLA lists](https://salsa.debian.org/security-tracker-team/security-tracker/-/tree/master/data) | Debian security advisories per fixed version         | Debian's terms                                           |
 | [Alpine secdb](https://secdb.alpinelinux.org/)                                                             | Alpine fixed versions                                | Alpine's terms                                           |
 | [Arch security tracker](https://security.archlinux.org/)                                                   | Arch Linux status, fixed versions and ASA advisories | Arch Linux's terms                                       |
+| [AlmaLinux errata](https://errata.almalinux.org/)                                                          | AlmaLinux fixed versions and ALSA advisories         | AlmaLinux's terms                                        |
+| [Rocky Linux errata](https://errata.rockylinux.org/) (Apollo API)                                          | Rocky fixed versions and RLSA advisories             | Rocky Enterprise Software Foundation's terms             |
+| [Oracle Linux CSAF/VEX](https://linux.oracle.com/csaf/beta/vex/)                                           | Oracle Linux status, fixes, ELSA advisories          | CC BY 4.0                                                |
 | Trend Micro [download center feed][tm-feed] and [supported kernels][tm-ksp]                                | TMDS agent and Kernel Support Package lists          | Trend Micro's terms                                      |
 
 [tm-feed]: https://s3.amazonaws.com/help-deepsecurity-trendmicro/Resources/CustomScripts/download-center/data/ds-dlc-feed-src/en-us/products_lts.json
