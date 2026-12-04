@@ -1,7 +1,7 @@
 // Is It Fixed app: state, routing, refreshes, notifications and event wiring.
 // Rendering lives in src/render/*; matching and change detection are pure
 // modules (tmds.js, changes.js, rows.js, sources.js).
-import { hasCaseUpdate, recordUpdate, markCaseRead, sortedCases } from './cases.js';
+import { hasCaseUpdate, recordUpdate, markCaseRead, sortedCases, recheckDelay, recheckDue } from './cases.js';
 import {
   streamCase,
   syncWatches,
@@ -638,6 +638,7 @@ async function refresh(c, force = false) {
     // The home page summarizes every case, so it re-renders too.
     if (active === c.id || !active) render();
     else renderSidebar();
+    if (!catchingUp) scheduleRecheck();
     if (JSON.stringify(requestedProducts) !== JSON.stringify(c.products)) refresh(c);
   }
 }
@@ -704,6 +705,7 @@ const settings = setupSettings({
   applyTheme,
   toast,
   setTmds,
+  autoChanged: catchUp,
   // Cases that still follow the default OS selection take it over and fetch new vendors.
   defaultsChanged() {
     const changed = followDefaults(state);
@@ -722,7 +724,7 @@ const settings = setupSettings({
     active = null;
     applyTheme();
     save();
-    syncWatchlist();
+    syncWatchlist().then(catchUp);
     syncInventory();
     render();
     toast('Workspace restored.');
@@ -1031,17 +1033,31 @@ setInterval(checkConnection, 120000);
 document.addEventListener('visibilitychange', checkConnection);
 window.addEventListener('offline', () => reportContact(false));
 
-// Hourly catch-up while open and on returning to the tab (never a forced refresh).
+// Re-checks open cases shortly after the server refreshed them, and on returning to the tab. One timer; it
+// lapses while the tab is hidden or automatic checks are off. Never a forced refresh.
+let recheckTimer = null,
+  catchingUp = false;
+function scheduleRecheck() {
+  clearTimeout(recheckTimer);
+  recheckTimer = null;
+  const delay = state.auto && !document.hidden ? recheckDelay(state.cases) : null;
+  if (delay !== null) recheckTimer = setTimeout(catchUp, delay);
+}
 async function catchUp() {
-  if (!state.auto || document.hidden) return;
-  for (const c of state.cases.filter((c) => !c.archived)) {
-    if (Date.now() - Math.max(c.apiChecked || 0, c.attempted || 0) >= HOUR) await refresh(c);
+  if (catchingUp) return;
+  catchingUp = true;
+  try {
+    while (state.auto && !document.hidden) {
+      const c = state.cases.find((c) => recheckDue(c) && !busy.has(c.id));
+      if (!c) break;
+      await refresh(c);
+    }
+  } finally {
+    catchingUp = false;
+    scheduleRecheck();
   }
 }
-setInterval(() => {
-  updateSidebarCheckTimes();
-  catchUp();
-}, 60000);
+setInterval(updateSidebarCheckTimes, 60000);
 setInterval(() => syncWatchlist(true), 300000);
 document.addEventListener('visibilitychange', catchUp);
 window.addEventListener('online', () => {

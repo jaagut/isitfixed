@@ -122,15 +122,22 @@ def test_watched_cases_survive_closed_browsers_then_expire_after_unwatch(setup):
         assert client.put(watches, json={"cases": [{"id": CVE, "families": ["sles"]}]}).status_code == 200
         body = client.get(f"/api/cves/{CVE}?families=sles").json()
         assert body["cache"]["watched"] and body["cache"]["expiresAt"] is None
+        assert body["cache"]["nextRefresh"] == (clock() + 3600) * 1000
         clock.now += 29 * 86400  # Within the 30-day workspace inactivity limit.
         client.portal.call(client.app.state.service.tick)
         assert client.app.state.service.cache.get(CVE) is not None
         assert len(providers.calls) == 4  # Background refreshed while no browser requested it.
+        # A browser re-check after the scheduled refresh reads the cache and learns the next one.
+        body = client.get(f"/api/cves/{CVE}?families=sles").json()
+        assert len(providers.calls) == 4
+        assert body["cache"]["nextRefresh"] == (clock() + 3600) * 1000
         assert client.put(watches, json={"cases": []}).status_code == 200
         removed = clock()
         clock.now += RETENTION - 1
         # Reading retained data does not renew the unwatched deadline.
-        assert client.get(f"/api/cves/{CVE}?families=sles").json()["cache"]["expiresAt"] == (removed + RETENTION) * 1000
+        cache = client.get(f"/api/cves/{CVE}?families=sles").json()["cache"]
+        assert cache["expiresAt"] == (removed + RETENTION) * 1000
+        assert cache["nextRefresh"] is None
         count = len(providers.calls)
         client.portal.call(client.app.state.service.tick)
         assert len(providers.calls) == count  # Unwatched cases are not refreshed by the worker.
