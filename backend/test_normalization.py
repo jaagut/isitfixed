@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from backend.feedindex import debian_index
-from backend.providers import csaf, debian, debian_codes, debian_evidence, ubuntu, ubuntu_note
+from backend.providers import arch, arch_evidence, csaf, debian, debian_codes, debian_evidence, ubuntu, ubuntu_note
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -112,3 +112,26 @@ def test_debian_advisories_link_the_release_fix_they_shipped():
         ["https://security-tracker.debian.org/tracker/DLA-4850-1"],
     ]
     assert rows["debian13"][0]["links"] == ["https://security-tracker.debian.org/tracker/DSA-6568-1"]
+
+
+def test_arch_maps_group_statuses_without_inferring():
+    doc = load("arch-issues-excerpt.json")
+    xz = arch(doc, "CVE-2024-3094")
+    assert [(e["name"], e["status"], e["fix"]) for e in xz] == [("xz", "fixed", ["xz 5.6.1-2"])]
+    assert xz[0]["links"] == ["https://security.archlinux.org/ASA-202403-1"]  # listed twice upstream
+    curl = arch(doc, "CVE-2023-38545")
+    assert len(curl) == 6 and {e["status"] for e in curl} == {"fixed"} and all(not e["links"] for e in curl)
+    # One group per kernel package: an "Unknown" group stays undetermined and lists no fix, even with a version.
+    kernel = {e["name"]: e for e in arch(doc, "CVE-2023-25012")}
+    assert (kernel["linux"]["status"], kernel["linux"]["fix"]) == ("fixed", ["linux 6.2-1"])
+    assert (kernel["linux-zen"]["status"], kernel["linux-zen"]["fix"]) == ("unknown", [])
+    assert [(e["status"], e["fix"]) for e in arch(doc, "CVE-2025-6020")] == [("affected", [])]
+    # "Not affected" with a fixed version is not a fix.
+    assert [(e["status"], e["fix"]) for e in arch(doc, "CVE-2022-1736")] == [("unaffected", [])]
+    assert arch(doc, "CVE-2014-0160") == []  # not in the tracker: no data
+
+
+def test_arch_testing_fix_is_not_released():
+    rows = arch_evidence([[["openssl"], "Testing", "3.5.1-1", []], [["zlib"], "Fixed", None, []]])
+    assert [(e["status"], e["fix"]) for e in rows] == [("affected", []), ("unknown", [])]
+    assert rows[0]["note"] == "Fix 3.5.1-1 in testing; not yet released"

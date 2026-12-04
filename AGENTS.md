@@ -1,7 +1,7 @@
 # Is It Fixed
 
 Is It Fixed is a small, self-hostable workspace for tracking individual CVEs across Linux distributions and Windows. A
-FastAPI server fetches, normalizes and caches public vendor data (Red Hat, SUSE, Ubuntu, Debian, Alpine, the CVE record
+FastAPI server fetches, normalizes and caches public vendor data (Red Hat, SUSE, Ubuntu, Debian, Alpine, Arch Linux, the CVE record
 and Trend Micro's Deep Security lists). A framework-free browser app keeps the user's cases in IndexedDB and shows
 per-version vendor status, fixes and advisories.
 
@@ -47,7 +47,7 @@ We need to be on the same page with terminology. When communicating, use this la
 - **operator** means whoever hosts an instance.
 - **case** is one CVE a user tracks in their browser, with the OS versions they selected.
 - **vendor** (or **source**) is an upstream publisher of evidence, such as Red Hat CSAF or the Debian tracker. A
-  **family** is the vendor key a request selects (`rhel`, `sles`, `debian`, `ubuntu`, `alpine`).
+  **family** is the vendor key a request selects (`rhel`, `sles`, `debian`, `ubuntu`, `alpine`, `arch`).
 - **provider** is the backend code that fetches and normalizes one source.
 - **workspace** is a browser's anonymous random ID; a **watch** is a CVE plus families registered under it, which the
   server refreshes on a schedule.

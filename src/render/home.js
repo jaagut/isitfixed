@@ -18,7 +18,10 @@ const EXAMPLES = ['CVE-2024-3094', 'CVE-2024-6387', 'CVE-2024-1086', 'CVE-2024-2
 
 function howItWorks(tmdsOn) {
   const steps = [
-    ['Open a case', 'One CVE, checked against Red Hat, SUSE, Debian, Ubuntu, Alpine and Microsoft sources.'],
+    [
+      'Open a case',
+      'One CVE, checked against Red Hat, SUSE, Debian, Ubuntu, Alpine, Arch Linux and Microsoft sources.',
+    ],
     [
       'See what to do',
       `Status, fixed builds and mitigations per OS version, each linked to its vendor source${tmdsOn ? ', plus Trend Micro Deep Security kernel support' : ''}.`,

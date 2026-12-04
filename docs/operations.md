@@ -22,8 +22,8 @@ It shows:
 - cached CVEs, watched CVEs and workspaces (counts only);
 - refreshes in the last ~1 hour, ~24 hours and 14 days, split into scheduled (background), on-demand (lookups) and
   manual (**Refresh data**);
-- upstream fetches and failures per source (`record`, `rhel`, `sles`, `ubuntu`, `debian`, `alpine`, `tmds-agents`,
-  `tmds-ksp`) with the last sanitized error, its time and the current backoff;
+- upstream fetches and failures per source (`record`, `rhel`, `sles`, `ubuntu`, `debian`, `alpine`, `arch`,
+  `tmds-agents`, `tmds-ksp`) with the last sanitized error, its time and the current backoff;
 - HTTP 429 responses per rate-limit budget;
 - Trend Micro inventory status (last success and attempt, error, number of agent releases, KSP platforms and kernels);
 - process memory (RSS) and CPU, container memory usage and limit (cgroup v2), database size, free space on the data
@@ -86,16 +86,16 @@ kept; the least recently used ones are dropped first.
 
 ## Data retention
 
-| Data                                  | Retention                                                                                              |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Cached CVE data                       | While watched; removed 10 days after the last workspace stops watching (or was never watched).         |
-| Workspaces and their watches          | Removed after 30 days without a watch sync (`WORKSPACE_TTL_DAYS`); open browsers sync every 5 minutes. |
-| Trend Micro inventories               | Entries not seen upstream for 10 days are removed.                                                     |
-| Bulk vendor feeds (Debian, Alpine)    | In memory for at most one hour.                                                                        |
-| Usage counters                        | Hourly buckets, 14 days.                                                                               |
-| Application logs                      | ≤ 14 days (`LOG_RETENTION_DAYS`).                                                                      |
-| Rate-limit state                      | In memory only; keyed hashes with a daily key rotation; lost on restart.                               |
-| Browser data (cases, notes, settings) | Only in the visitor's browser (IndexedDB) until they delete it.                                        |
+| Data                                     | Retention                                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Cached CVE data                          | While watched; removed 10 days after the last workspace stops watching (or was never watched).         |
+| Workspaces and their watches             | Removed after 30 days without a watch sync (`WORKSPACE_TTL_DAYS`); open browsers sync every 5 minutes. |
+| Trend Micro inventories                  | Entries not seen upstream for 10 days are removed.                                                     |
+| Bulk vendor feeds (Debian, Alpine, Arch) | In memory for at most one hour.                                                                        |
+| Usage counters                           | Hourly buckets, 14 days.                                                                               |
+| Application logs                         | ≤ 14 days (`LOG_RETENTION_DAYS`).                                                                      |
+| Rate-limit state                         | In memory only; keyed hashes with a daily key rotation; lost on restart.                               |
+| Browser data (cases, notes, settings)    | Only in the visitor's browser (IndexedDB) until they delete it.                                        |
 
 SQLite runs with `secure_delete` and without a persistent write-ahead log, so deleted rows do not linger in the
 database file.

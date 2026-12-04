@@ -11,7 +11,7 @@ vendors whose public data it displays.
 - Trend Micro and Deep Security are trademarks of Trend Micro Incorporated.
 - CVE is a trademark of the CVE Program; the registered trademark is held by The MITRE Corporation.
 
-Alpine Linux and all other names are trademarks of their respective owners.
+Alpine Linux, Arch Linux and all other names are trademarks of their respective owners.
 
 ## How names and logos are used
 

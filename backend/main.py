@@ -588,7 +588,7 @@ def create_app(db_path=None, *, providers=None, clock=time.time, background=True
         request: Request,
         response: Response,
         cve: str = APIPath(pattern=r"^CVE-\d{4}-\d{4,}$", max_length=32),
-        families: str = Query("rhel,sles,debian,ubuntu,alpine", max_length=80),
+        families: str = Query("rhel,sles,debian,ubuntu,alpine,arch", max_length=80),
         refresh: bool = False,
     ):
         selected = set(filter(None, families.split(",")))

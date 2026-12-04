@@ -15,6 +15,7 @@ from backend.providers import (
     Providers,
     alpine,
     alpine_evidence,
+    arch_evidence,
     csaf,
     debian,
     describe,
@@ -360,6 +361,29 @@ def test_http_provider_shares_bulk_feeds_and_keeps_only_compact_indexes():
             clock.now += 3600
             provider.prune()
             assert not provider.feeds
+
+    asyncio.run(run())
+
+
+def test_arch_feed_is_one_shared_bulk_download_without_the_cve_id():
+    clock, calls = Clock(), []
+    doc = json.loads((Path(__file__).parent / "fixtures/arch-issues-excerpt.json").read_text())
+
+    async def handler(request):
+        calls.append(str(request.url))
+        return httpx.Response(200, json=doc)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            provider = Providers(client, clock)
+            (found, meta), (missing, _) = await asyncio.gather(
+                provider.vendor("arch", "CVE-2024-3094"), provider.vendor("arch", "CVE-2014-0160")
+            )
+            assert calls == ["https://security.archlinux.org/issues/all.json"]
+            assert meta["url"] == calls[0]
+            assert found["arch"] == arch_evidence([[["xz"], "Fixed", "5.6.1-2", ["ASA-202403-1", "ASA-202403-1"]]])
+            assert missing == {"arch": []}
+            assert provider.memory.used == 0
 
     asyncio.run(run())
 

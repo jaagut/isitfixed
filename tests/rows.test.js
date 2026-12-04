@@ -147,6 +147,7 @@ test('explanations name who has not decided and why a row has no data', () => {
   assert.equal(row('rhel10', []).explanation, 'Not listed by Red Hat for this version');
   assert.equal(row('debian12', []).explanation, 'Not listed by Debian for this version');
   assert.equal(row('alpine322', []).explanation, 'Alpine lists only fixed packages; no fix recorded');
+  assert.equal(row('arch', []).explanation, 'Not in the Arch security tracker');
   assert.equal(
     row('sles15', [], { checked: 1, error: 'Vendor source unavailable' }).explanation,
     'Source unavailable; see Sources',
