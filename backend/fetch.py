@@ -18,11 +18,12 @@ CONDITIONS = {"etag": "If-None-Match", "last-modified": "If-Modified-Since"}
 class Validator:
     """A document's cache validator: ``header`` (``etag`` or ``last-modified``) names the response header to keep.
 
-    A ``value`` is sent as the matching condition; a successful download replaces it with the response's.
+    A ``value`` is sent as the matching condition; a successful download replaces it with the response's. ``url`` is
+    the document the value belongs to.
     """
 
-    def __init__(self, header, value=None):
-        self.header, self.value = header, value
+    def __init__(self, header, value=None, url=None):
+        self.header, self.value, self.url = header, value, url
 
 
 class Budget:

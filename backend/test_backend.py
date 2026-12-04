@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.cache import RETENTION, Cache
+from backend.fetch import Validator
 from backend.main import Service, create_app
 from backend.providers import (
     DEADLINES,
@@ -778,3 +779,24 @@ def test_unchanged_documents_are_revalidated_without_refetching(tmp_path, monkey
             assert None not in conditions.values()
 
     asyncio.run(run())
+
+
+def test_a_validator_is_only_sent_to_the_url_it_came_from():
+    sent = []
+
+    def handler(request):
+        sent.append((request.url.path, request.headers.get("if-none-match")))
+        if request.headers.get("if-none-match") == '"same"':
+            return httpx.Response(304)
+        return httpx.Response(200, json={}, headers={"ETag": '"same"'})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            provider, validator = Providers(client, Clock()), Validator("etag")
+            await provider.get_json("https://ftp.suse.com/a/cve.json", validator)
+            # The document moved to another folder: the old ETag says nothing about it.
+            await provider.get_json("https://ftp.suse.com/b/cve.json", validator)
+            assert validator.url == "https://ftp.suse.com/b/cve.json"
+
+    asyncio.run(run())
+    assert sent == [("/a/cve.json", None), ("/b/cve.json", None)]

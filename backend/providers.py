@@ -540,6 +540,8 @@ class Providers:
 
         With a ``validator``, the request is conditional (see ``read_limited``) and the validator is updated.
         """
+        if validator and validator.url != url:
+            validator.value = None  # validators are per URL, and SUSE's folder for a CVE can change
         key = (url, validator.value) if validator else url
 
         async def download():
@@ -550,7 +552,7 @@ class Providers:
 
         doc, value = await self.shared(key, download)
         if validator:
-            validator.value = value  # also for requesters that joined another's download
+            validator.value, validator.url = value, url  # also for requesters that joined another's download
         return doc
 
     async def get_feed(self, url, kind):

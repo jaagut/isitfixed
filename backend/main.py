@@ -243,8 +243,8 @@ class Service:
             """A conditional request only for current evidence that this code parsed; anything else refetches."""
             if name not in VALIDATORS:
                 return None
-            normalizer, value = validators.get(name, (None, None)) if name in covered else (None, None)
-            return Validator(VALIDATORS[name], value if normalizer == NORMALIZER else None)
+            normalizer, value, url = validators.get(name, (None, None, None)) if name in covered else (None, None, None)
+            return Validator(VALIDATORS[name], value if normalizer == NORMALIZER else None, url)
 
         conditions = {name: condition(name) for name in [RECORD, *families]}
 
@@ -309,7 +309,7 @@ class Service:
                 if not isinstance(result, NotModified):
                     validator = conditions.get(name)
                     if validator and validator.value and not isinstance(result, Exception):
-                        validators[name] = [NORMALIZER, validator.value]
+                        validators[name] = [NORMALIZER, validator.value, validator.url]
                     else:
                         validators.pop(name, None)
                 # Only a stored answer makes a source current; failures and pauses are retried.
