@@ -99,7 +99,8 @@ export async function loadWorkspace(store = currentStore()) {
   } catch (error) {
     return { state: defaultState(), report, locked: false, error: error.message };
   }
-  if (raw === undefined) return { state: defaultState(), report, locked: false };
+  // Only a new workspace asks which OS versions to select.
+  if (raw === undefined) return { state: { ...defaultState(), chooseOs: true }, report, locked: false };
   try {
     return { state: validateState(structuredClone(raw), report), report, locked: false };
   } catch {

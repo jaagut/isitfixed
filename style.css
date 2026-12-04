@@ -3144,6 +3144,17 @@ dialog input:not([type='checkbox']):not([type='file']) {
   color: var(--link);
   text-underline-offset: 3px;
 }
+#welcome-dialog {
+  width: 700px;
+}
+#welcome-dialog h2 {
+  font-size: 20px;
+  margin-bottom: 4px;
+  outline: none;
+}
+#welcome-products {
+  margin-bottom: 16px;
+}
 .settings-section {
   padding: 18px 0 20px;
   border-top: 1px solid var(--border);

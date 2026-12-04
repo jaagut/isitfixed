@@ -326,6 +326,12 @@
       </p>
       <button type="button" id="disclaimer-accept" class="primary full">I understand</button>
     </dialog>
+    <dialog id="welcome-dialog" aria-labelledby="welcome-title" aria-describedby="welcome-hint">
+      <h2 id="welcome-title" tabindex="-1">Which systems do you use?</h2>
+      <p id="welcome-hint" class="settings-hint">Drag to set the order. You can change this later in Settings.</p>
+      <div id="welcome-products" class="product-choices sortable"></div>
+      <button type="button" id="welcome-done" class="primary full">Done</button>
+    </dialog>
     <div id="toast" role="status" aria-live="polite"></div>
     <script type="module" src="/src/app.js"></script>
   </body>

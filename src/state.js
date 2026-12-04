@@ -8,10 +8,10 @@ export const DISCLAIMER_VERSION = '2026-12-04';
 export const MAX_OPEN_CASES = 200;
 export const MAX_CASES = 1000;
 
-// The newest release of every OS (PRODUCTS lists each OS oldest first); Windows client and
-// server are separate OSes.
-const osKey = (p) => (p.family === 'windows' && p.id.startsWith('server') ? 'windows-server' : p.family);
-export const DEFAULT_PRODUCTS = Object.freeze([...new Map(PRODUCTS.map((p) => [osKey(p), p.id])).values()]);
+// The newest release of the big four; other OSes are opt-in.
+export const DEFAULT_PRODUCTS = Object.freeze(
+  ['rhel', 'sles', 'ubuntu', 'debian'].map((family) => PRODUCTS.findLast((p) => p.family === family).id),
+);
 
 export const defaultState = () => ({
   version: 1,
@@ -159,7 +159,16 @@ export function validateState(s, report = {}, now = Date.now()) {
   s.tmds = s.tmds !== false;
   s.auto = s.auto !== false;
   if (s.disclaimerAccepted !== undefined && typeof s.disclaimerAccepted !== 'string') delete s.disclaimerAccepted;
+  if (s.chooseOs !== true) delete s.chooseOs;
   return s;
+}
+
+// A restored backup keeps this browser's disclaimer acknowledgement and never asks for OS versions.
+export function restoredState(backup, current) {
+  const next = { ...backup, disclaimerAccepted: current.disclaimerAccepted };
+  if (!next.disclaimerAccepted) delete next.disclaimerAccepted;
+  delete next.chooseOs;
+  return next;
 }
 
 export const sameSelection = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
