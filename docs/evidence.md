@@ -21,7 +21,7 @@ refreshes them. It is the reference for "why does this row say X".
 | Ubuntu    | Ubuntu CVE tracker JSON, one document per CVE  | Pending uploads remain affected rather than counting as published fixes.                                                                                                                                                                                                                                                                                                               |
 | Debian    | Debian security tracker JSON (bulk)            | A resolved entry with fixed version `0` means not affected. Debian 11 (Bullseye) is not offered: its LTS ended in August 2026 and the tracker no longer lists it; saved selections drop it automatically.                                                                                                                                                                              |
 | Alpine    | Alpine secdb (bulk, fix records only)          | Absence from this fix-only feed does not establish unaffected status.                                                                                                                                                                                                                                                                                                                  |
-| Microsoft | CVE record (CNA statement and affected builds) | Fixed Windows builds come from the CVE record. A dedicated Microsoft feed adapter is not implemented; CSAF documents can be imported manually.                                                                                                                                                                                                                                         |
+| Microsoft | CVE record (CNA statement and affected builds) | Fixed Windows builds come from the CVE record. A dedicated Microsoft feed adapter is not implemented.                                                                                                                                                                                                                                                                                  |
 
 A vendor that answers HTTP 404 for a per-CVE document (Red Hat, SUSE, Ubuntu) is reported as **not published** on that
 source, not as an outage; the affected products stay **No data**.
@@ -76,8 +76,8 @@ this site. Storage is per browser and origin, unencrypted, and can be cleared by
 workspace holds a case, the app asks the browser to keep this site's storage persistent, which exempts it from automatic
 eviction when the device is low on space; browsers may grant this silently, ask (Firefox), or decline. Persistent storage
 does not stop the user from clearing site data and has no expiry. Export a backup
-from Settings to keep a copy; restoring replaces the workspace after confirmation. Legacy notes and imported evidence in
-old backups are preserved, but their editing controls have been removed.
+from Settings to keep a copy; restoring replaces the workspace after confirmation. Legacy notes in old backups are
+preserved, but their editing control has been removed; imported vendor files are discarded.
 
 ## Test fixtures
 

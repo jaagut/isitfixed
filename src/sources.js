@@ -76,7 +76,7 @@ function vendorCard(family, s, now) {
     return {
       ...base,
       state: 'cve-record',
-      notes: ['Microsoft fixes come from the CVE record (CNA statement) or an imported CSAF file.'],
+      notes: ['Microsoft fixes come from the CVE record (CNA statement).'],
     };
   if (!s) return { ...base, state: 'no-data', notes: ['No snapshot yet.'] };
   const paused = Number(s.retryAfter) > now;
