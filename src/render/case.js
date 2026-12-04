@@ -207,12 +207,10 @@ function osGroup(c, v, ctx) {
 }
 
 const RED_HAT_VEX = 'Red Hat VEX';
-// Where a piece of evidence came from: vendor feed, CVE record (CNA statement) or an imported file.
 function sourceRef(c, p, name) {
-  let url;
-  if (name === CNA_SOURCE) url = `https://www.cve.org/CVERecord?id=${c.id}`;
-  else url = c.vendorData?.sources?.[p.family]?.url || vendorURL(p, c.id);
-  return url && isSafeURL(url) ? externalLink(safeURL(url), `${esc(name)} ↗`) : `${esc(name)} (local file)`;
+  if (name === CNA_SOURCE) return sourceLink(`https://www.cve.org/CVERecord?id=${c.id}`, name);
+  const feed = c.vendorData?.sources?.[p.family]?.url;
+  return sourceLink(isSafeURL(feed) ? feed : vendorURL(p, c.id), name);
 }
 function advisoryLabel(url) {
   const last = String(url).split('/').filter(Boolean).pop() || String(url);
