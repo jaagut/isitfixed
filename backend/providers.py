@@ -25,8 +25,9 @@ DEADLINES = {
     **dict.fromkeys(("record", "rhel", "sles", "ubuntu", "oracle", "rocky"), 30),
     **dict.fromkeys(("debian", "alpine", "arch", "alma"), 150),
 }
-# Per-CVE documents that answer conditional requests, and the validator kept for each (Red Hat ignores If-None-Match).
-VALIDATORS = {"record": "etag", "rhel": "last-modified", "sles": "etag"}
+# Per-CVE documents that answer conditional requests, and the validator kept for each (Red Hat and Oracle ignore
+# If-None-Match; Rocky's API and Ubuntu send no validators).
+VALIDATORS = {"record": "etag", "rhel": "last-modified", "sles": "etag", "oracle": "last-modified"}
 # A stored validator is only reused by the code that parsed its document; any change to this file refetches in full.
 NORMALIZER = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
 # Overall limits for one shared download, independent of how long any requester waits for it.

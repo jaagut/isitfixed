@@ -721,11 +721,12 @@ def test_unchanged_documents_are_revalidated_without_refetching(tmp_path, monkey
         conditions[host] = request.headers.get("if-none-match") or request.headers.get("if-modified-since")
         if host in failing:
             return httpx.Response(503)
-        if host == "security.access.redhat.com":
-            # Red Hat ignores If-None-Match; only If-Modified-Since answers 304.
+        if host in ("security.access.redhat.com", "linux.oracle.com"):
+            # Red Hat and Oracle ignore If-None-Match; only If-Modified-Since answers 304.
             if conditions[host] == modified:
                 return httpx.Response(304)
-            return httpx.Response(200, content=redhat, headers={"Last-Modified": modified, "ETag": 'W/"rh"'})
+            content = redhat if host == "security.access.redhat.com" else json.dumps(suse).encode()
+            return httpx.Response(200, content=content, headers={"Last-Modified": modified, "ETag": 'W/"rh"'})
         tag = '"suse-1"' if host == "ftp.suse.com" else 'W/"mitre-1"'
         if conditions[host] == tag:
             return httpx.Response(304, headers={"ETag": tag})
@@ -740,10 +741,12 @@ def test_unchanged_documents_are_revalidated_without_refetching(tmp_path, monkey
             async def refresh():
                 clock.now += 3600
                 conditions.clear()
-                return await service.get(cve, {"rhel", "sles"})
+                return await service.get(cve, {"rhel", "sles", "oracle"})
 
-            first = await service.get(cve, {"rhel", "sles"})
-            assert conditions == {"cveawg.mitre.org": None, "security.access.redhat.com": None, "ftp.suse.com": None}
+            first = await service.get(cve, {"rhel", "sles", "oracle"})
+            assert conditions == dict.fromkeys(
+                ("cveawg.mitre.org", "security.access.redhat.com", "ftp.suse.com", "linux.oracle.com")
+            )
             assert first["vendorData"]["evidence"]["rhel8"]
 
             second = await refresh()
@@ -751,6 +754,7 @@ def test_unchanged_documents_are_revalidated_without_refetching(tmp_path, monkey
                 "cveawg.mitre.org": 'W/"mitre-1"',
                 "security.access.redhat.com": modified,
                 "ftp.suse.com": '"suse-1"',
+                "linux.oracle.com": modified,
             }
             assert second["vendorData"]["evidence"] == first["vendorData"]["evidence"]
             assert second["record"] == first["record"]
