@@ -22,6 +22,8 @@ LABEL org.opencontainers.image.title="Is It Fixed" \
 WORKDIR /app
 # Apply Debian security fixes newer than the pinned base image. pip and its
 # vendored libraries are build tooling; runtime dependencies are installed by uv.
+# A new APT_DATE (CI passes the day) re-runs this layer instead of reusing a cached one.
+ARG APT_DATE=""
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
