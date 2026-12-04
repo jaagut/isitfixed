@@ -27,6 +27,8 @@ place. The server keeps the vendor data current; your cases stay in your browser
   Kernel Support Package lists the fixed kernel. Can be switched off per user or per server.
 - **Private by design.** No account, no cookies, no analytics, no third-party resources. Cases live in your browser's
   IndexedDB; export and restore JSON backups.
+- **Suggested CVEs.** The overview suggests CVEs that CISA added to its Known Exploited Vulnerabilities catalog in the
+  last two weeks, with their EPSS prediction.
 - **Case links** (`/CVE-2024-3094`), archive, search, light and dark theme.
 
 ## Quick start
@@ -65,6 +67,7 @@ is in [docs/deployment.md](docs/deployment.md).
 | `SITE_URL` / `SOURCE_URL`                   | – / this repository   | Public URL of this instance / link to the source code shown in the footer |
 | `MANUAL_REFRESH`                            | `false`               | Show the **Refresh data** button and allow forced upstream refreshes      |
 | `TMDS_ENABLED`                              | `true`                | Run the Trend Micro agent and Kernel Support Package inventory jobs       |
+| `DISCOVERY_ENABLED`                         | `true`                | Build the hourly list of suggested CVEs (CISA KEV and EPSS)               |
 | `MAX_WATCHED_CVES` / `MAX_CACHED_CVES`      | `1000` / `1500`       | Global caps for watched and cached CVEs (cached must exceed watched)      |
 | `MAX_WATCHES_PER_WORKSPACE`                 | `200`                 | Cases one browser workspace may watch                                     |
 | `MAX_WORKSPACES` / `MAX_WATCH_ROWS`         | `5000` / `50000`      | Global caps for workspaces and watch registrations                        |
@@ -120,6 +123,7 @@ Details on evidence semantics, source failures and the API: [docs/evidence.md](d
 - IP addresses are never stored or logged by the application. Rate limiting counts requests per shortened client
   address (IPv4 /24, IPv6 /48), computed per request; the counters live in memory only and expire with their rate-limit
   window. The full address is not kept beyond the request.
+- Suggested CVEs come from one list that is the same for everyone; requesting it sends nothing about your cases.
 - Outbound requests go only to fixed official vendor URLs, never to URLs supplied by users.
 
 Operators publish their own imprint and privacy policy; German templates with English translations are in
@@ -140,6 +144,8 @@ Operators publish their own imprint and privacy policy; German templates with En
 | [AlmaLinux errata](https://errata.almalinux.org/)                                                          | AlmaLinux fixed versions and ALSA advisories         | AlmaLinux's terms                                        |
 | [Rocky Linux errata](https://errata.rockylinux.org/) (Apollo API)                                          | Rocky fixed versions and RLSA advisories             | Rocky Enterprise Software Foundation's terms             |
 | [Oracle Linux CSAF/VEX](https://linux.oracle.com/csaf/beta/vex/)                                           | Oracle Linux status, fixes, ELSA advisories          | CC BY 4.0                                                |
+| [CISA KEV catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)                           | Known exploited CVEs for suggestions                 | CISA's terms                                             |
+| [FIRST EPSS](https://www.first.org/epss/) daily scores                                                     | Predicted exploitation shown on suggestions          | FIRST's terms (attribution requested)                    |
 | Trend Micro [download center feed][tm-feed] and [supported kernels][tm-ksp]                                | TMDS agent and Kernel Support Package lists          | Trend Micro's terms                                      |
 
 [tm-feed]: https://s3.amazonaws.com/help-deepsecurity-trendmicro/Resources/CustomScripts/download-center/data/ds-dlc-feed-src/en-us/products_lts.json

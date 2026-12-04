@@ -59,10 +59,11 @@ stop the process with a configuration error.
 
 ### Features
 
-| Variable         | Default | Meaning                                                                                                                                                                          |
-| ---------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MANUAL_REFRESH` | `false` | Show **Refresh data** and accept `refresh=true`. When `false`, `refresh=true` is rejected with HTTP 403; on-demand fetching of uncached CVEs is unaffected.                      |
-| `TMDS_ENABLED`   | `true`  | Trend Micro Deep Security inventories (bundled agent descriptors and Kernel Support Packages). When `false`, no inventory jobs run and `/api/tmds` returns `{"enabled": false}`. |
+| Variable            | Default | Meaning                                                                                                                                                                          |
+| ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MANUAL_REFRESH`    | `false` | Show **Refresh data** and accept `refresh=true`. When `false`, `refresh=true` is rejected with HTTP 403; on-demand fetching of uncached CVEs is unaffected.                      |
+| `TMDS_ENABLED`      | `true`  | Trend Micro Deep Security inventories (bundled agent descriptors and Kernel Support Packages). When `false`, no inventory jobs run and `/api/tmds` returns `{"enabled": false}`. |
+| `DISCOVERY_ENABLED` | `true`  | Suggested CVEs: an hourly job reads the CISA KEV catalog and the daily EPSS scores. When `false`, the job does not run and `/api/discovery` returns `{"enabled": false}`.        |
 
 ### Capacity, retention and rate limits
 

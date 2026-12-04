@@ -248,6 +248,18 @@
           If a CVE has no score in this version, the next available version is shown and labelled.
         </p>
       </section>
+      <section class="settings-section" aria-labelledby="settings-suggestions">
+        <h3 id="settings-suggestions">Suggested CVEs</h3>
+        <label class="toggle">
+          <input type="checkbox" id="suggest-toggle" role="switch" />
+          Suggest CVEs that are known to be exploited
+        </label>
+        <p class="settings-hint">
+          The overview lists CVEs that CISA added to its Known Exploited Vulnerabilities catalog in the last two weeks,
+          with their EPSS prediction. The list is the same for everyone.
+        </p>
+        <p class="settings-hint" id="suggest-server-off" hidden>Suggestions are turned off on this server.</p>
+      </section>
       <section class="settings-section" aria-labelledby="settings-appearance">
         <h3 id="settings-appearance">Appearance</h3>
         <label class="select-row">

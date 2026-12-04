@@ -13,6 +13,7 @@ third-party assets.
 | `GET /api/cves/{id}/stream?families=…`    | Same, streamed as newline-delimited JSON while areas load |
 | `PUT /api/workspaces/{uuid}/watches`      | Replace the watch set of one anonymous workspace          |
 | `GET /api/tmds`                           | Trend Micro agent and Kernel Support Package inventory    |
+| `GET /api/discovery`                      | Suggested CVEs: one shared list of recent candidates      |
 
 ## `GET /api/health`
 
@@ -36,6 +37,7 @@ The body also carries `version` (from `pyproject.toml`) and `commit`, the full G
   "commit": "3077a07c0ffee3077a07c0ffee3077a07c0ffee0",
   "manualRefresh": false,
   "tmds": true,
+  "discovery": true,
   "legal": { "imprint": true, "privacy": true },
   "sourceUrl": "https://github.com/jaagut/isitfixed",
   "retentionDays": 10
@@ -83,3 +85,30 @@ UUID is a bearer secret: anyone who knows it can replace that watch set, so keep
 Returns `{"enabled": false}` when the server sets `TMDS_ENABLED=false`. Otherwise it returns the bundled agent
 inventory (`products`) and the Kernel Support Package inventory (`ksp`), each with `error`, `attempted`, `checked` and
 `source`. See [tmds.md](tmds.md) for the meaning of the fields.
+
+## `GET /api/discovery`
+
+The same list for every caller; it takes no parameters. `{"enabled": false}` when the operator sets
+`DISCOVERY_ENABLED=false`. See [evidence.md](evidence.md#suggested-cves) for what qualifies.
+
+```json
+{
+  "enabled": true,
+  "candidates": [
+    {
+      "id": "CVE-2026-129243",
+      "title": "OSGeo GeoServer Incorrect Authorization Vulnerability",
+      "added": "2026-11-27",
+      "ransomware": false,
+      "epss": { "score": 0.71195, "percentile": 0.99419 }
+    }
+  ],
+  "epssDate": "2026-12-04",
+  "windowDays": 14,
+  "error": null,
+  "attempted": 1796396400000,
+  "checked": 1796396408000
+}
+```
+
+Candidates are recent KEV additions, newest first; `title` is KEV's name and `added` its calendar date. `epss` is `null` when FIRST has no score yet.

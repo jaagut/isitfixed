@@ -1,6 +1,7 @@
 // Browser workspace state: defaults, validation of saved state and backups, migrations.
 import { CVSS_VERSIONS, PRODUCTS, migrateProducts, validId } from './data.js';
 import { validTheme } from './cases.js';
+import { MAX_DISMISSED } from './discovery.js';
 
 // Bump to show the first-visit disclaimer again after its text changes.
 export const DISCLAIMER_VERSION = '2026-12-04';
@@ -21,6 +22,8 @@ export const defaultState = () => ({
   activity: [],
   theme: 'system',
   tmds: true,
+  suggest: true,
+  dismissed: [],
 });
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -157,6 +160,8 @@ export function validateState(s, report = {}, now = Date.now()) {
   if (s.sidebarWidth !== undefined && !isTime(s.sidebarWidth)) delete s.sidebarWidth;
   s.theme = validTheme(s.theme);
   s.tmds = s.tmds !== false;
+  s.suggest = s.suggest !== false;
+  s.dismissed = [...new Set(strings(s.dismissed).filter(validId))].slice(-MAX_DISMISSED);
   s.auto = s.auto !== false;
   if (s.disclaimerAccepted !== undefined && typeof s.disclaimerAccepted !== 'string') delete s.disclaimerAccepted;
   if (s.chooseOs !== true) delete s.chooseOs;

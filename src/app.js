@@ -6,6 +6,7 @@ import {
   streamCase,
   syncWatches,
   fetchAgents,
+  fetchDiscovery,
   fetchConfig,
   ping,
   connection,
@@ -40,6 +41,7 @@ import {
 import { renderCase } from './render/case.js';
 import { renderHome } from './render/home.js';
 import { setupSettings, toggleAllVersions } from './settings.js';
+import { MAX_DISMISSED } from './discovery.js';
 
 const $ = (s) => document.querySelector(s);
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -61,7 +63,8 @@ let state = loaded.state,
   persistenceRequested = false;
 const busy = new Set(),
   groupOverride = new Map(),
-  inventory = { data: null, error: null };
+  inventory = { data: null, error: null },
+  discovery = { data: null, error: null };
 
 // Never writes a workspace that would fail validation on the next load.
 async function save() {
@@ -163,6 +166,42 @@ function setTmds(on) {
   render();
 }
 
+// Suggested CVEs: one list shared by all users, refreshed hourly on the server; requested only
+// while suggestions are on here and on the server.
+const discoveryOn = () => config.discovery && state.suggest;
+let discoveryTimer = null;
+async function loadDiscovery() {
+  try {
+    const data = await fetchDiscovery();
+    if (data?.enabled === false) {
+      config = { ...config, discovery: false };
+      syncDiscovery();
+      settings.sync();
+    } else {
+      discovery.data = data;
+      discovery.error = null;
+    }
+  } catch (e) {
+    discovery.error = e.message;
+  }
+  if (!active) render();
+}
+function syncDiscovery() {
+  if (discoveryOn() && !discoveryTimer) {
+    loadDiscovery();
+    discoveryTimer = setInterval(loadDiscovery, HOUR);
+  } else if (!discoveryOn() && discoveryTimer) {
+    clearInterval(discoveryTimer);
+    discoveryTimer = null;
+  }
+}
+function dismissSuggestion(id) {
+  state.dismissed = [...state.dismissed.filter((d) => d !== id), id].slice(-MAX_DISMISSED);
+  save();
+  render();
+  $('.suggestion [data-track]')?.focus();
+}
+
 // Server watches. A failed sync backs off exponentially (30 s up to an hour, or the server's
 // Retry-After) instead of retrying on every case refresh; each distinct error is shown once.
 let watchQueue = Promise.resolve(),
@@ -239,6 +278,7 @@ const context = () => ({
   state,
   config,
   inventory,
+  discovery,
   tmdsOn: tmdsOn(),
   busy,
   chooserOpen,
@@ -545,6 +585,16 @@ $('#main').addEventListener('click', (e) => {
     $(`[data-filter="${f.dataset.filter}"].home-stat`)?.focus();
     return;
   }
+  const track = e.target.closest('[data-track]');
+  if (track) {
+    addCase(track.dataset.track);
+    return;
+  }
+  const dismiss = e.target.closest('[data-dismiss]');
+  if (dismiss) {
+    dismissSuggestion(dismiss.dataset.dismiss);
+    return;
+  }
   const ex = e.target.closest('[data-example]');
   if (ex) {
     addCase(ex.dataset.example);
@@ -706,6 +756,12 @@ const settings = setupSettings({
   toast,
   setTmds,
   autoChanged: catchUp,
+  setSuggest(on) {
+    state.suggest = on;
+    save();
+    syncDiscovery();
+    render();
+  },
   // Cases that still follow the default OS selection take it over and fetch new vendors.
   defaultsChanged() {
     const changed = followDefaults(state);
@@ -723,6 +779,7 @@ const settings = setupSettings({
     save();
     syncWatchlist().then(catchUp);
     syncInventory();
+    syncDiscovery();
     render();
     toast('Workspace restored.');
   },
@@ -1083,6 +1140,7 @@ fetchConfig().then((c) => {
   renderFooter();
   settings.sync();
   syncInventory();
+  syncDiscovery();
   render();
 });
 syncWatchlist().then(catchUp);

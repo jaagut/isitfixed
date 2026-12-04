@@ -22,3 +22,6 @@ kept up to date. Each fixture lists its source, fetch date and license; keep onl
 `backend/fixtures/rocky-cve-2025-49794.json` is a reduced excerpt of the [Rocky Linux errata (Apollo) answer for CVE-2025-49794](https://apollo.build.resf.org/api/v3/advisories/?cve=CVE-2025-49794&size=100), fetched December 4, 2026, keeping the x86_64 and source packages of the three RLSA advisories. Rocky Linux is a trademark of the Rocky Enterprise Software Foundation; used under its terms for testing.
 
 `backend/fixtures/almalinux-9-errata.json` is a reduced excerpt of the [AlmaLinux 9 errata](https://errata.almalinux.org/9/errata.json), fetched December 4, 2026, keeping two ALSA advisories with a few packages and their CVE references. AlmaLinux is a trademark of the AlmaLinux OS Foundation; used under its terms for testing.
+
+
+`backend/fixtures/kev-excerpt.json` keeps three entries of CISA's [Known Exploited Vulnerabilities catalog](https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json), and `backend/fixtures/epss-excerpt.csv` the header and four rows of FIRST's [daily EPSS scores](https://epss.empiricalsecurity.com/epss_scores-current.csv.gz) (EPSS by FIRST.org); both fetched December 4, 2026, used for testing.

@@ -21,6 +21,7 @@ services:
       # Every variable below is optional; uncomment to override the default, or set it in .env.
       # MANUAL_REFRESH: 'false'          # show "Refresh data" and accept refresh=true
       # TMDS_ENABLED: 'true'             # Trend Micro Deep Security inventories
+      # DISCOVERY_ENABLED: 'true'        # hourly list of suggested CVEs
       # ADMIN_PORT: '8081'               # enables the admin dashboard (off when unset, empty or 0)
       # ADMIN_TOKEN: ''                  # require Bearer/Basic auth on the admin dashboard (prefer .env)
       # SITE_URL: 'https://isitfixed.app'

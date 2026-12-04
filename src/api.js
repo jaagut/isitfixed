@@ -61,6 +61,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   commit: null,
   manualRefresh: false,
   tmds: true,
+  discovery: true,
   legal: Object.freeze({ imprint: false, privacy: false }),
   sourceUrl: null,
   retentionDays: null,
@@ -78,6 +79,7 @@ export function normalizeConfig(raw) {
     commit: typeof c.commit === 'string' && /^[0-9a-f]{7,64}$/.test(c.commit) ? c.commit : null,
     manualRefresh: c.manualRefresh === true,
     tmds: c.tmds !== false,
+    discovery: c.discovery !== false,
     legal: { imprint: c.legal?.imprint === true, privacy: c.legal?.privacy === true },
     sourceUrl,
     retentionDays: Number.isFinite(c.retentionDays) ? c.retentionDays : null,
@@ -139,3 +141,4 @@ export async function streamCase(id, products, force, onArea) {
 }
 
 export const fetchAgents = () => request('/tmds');
+export const fetchDiscovery = () => request('/discovery');

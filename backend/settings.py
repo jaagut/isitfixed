@@ -36,7 +36,7 @@ VERSION = _version()
 COMMIT = _commit()
 DEFAULT_SOURCE_URL = "https://github.com/jaagut/isitfixed"
 # Fallback "last updated" date of the bundled legal templates.
-LEGAL_TEMPLATES_UPDATED = "2026-11-18"
+LEGAL_TEMPLATES_UPDATED = "2026-12-04"
 MAX_LOG_RETENTION_DAYS = 14
 # The watchdog heartbeat runs every WATCHDOG_INTERVAL seconds; WATCHDOG_TIMEOUT must cover several missed beats.
 WATCHDOG_INTERVAL = 5
@@ -63,6 +63,7 @@ class Settings:
     # Features
     manual_refresh: bool = False
     tmds_enabled: bool = True
+    discovery_enabled: bool = True
     api_docs: bool = False
     # Capacity and retention
     max_watched_cves: int = 1000
@@ -163,7 +164,7 @@ class Settings:
         items("CORS_ORIGINS")
         text("HOST")
         number("PORT", 1)
-        for name in ("MANUAL_REFRESH", "TMDS_ENABLED", "API_DOCS", "HSTS", "LEGAL_ACCESS_LOGS"):
+        for name in ("MANUAL_REFRESH", "TMDS_ENABLED", "DISCOVERY_ENABLED", "API_DOCS", "HSTS", "LEGAL_ACCESS_LOGS"):
             flag(name)
         for name in (
             "MAX_WATCHED_CVES",

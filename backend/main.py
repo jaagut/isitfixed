@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 from . import logs
 from .backoff import Breaker
 from .cache import RETENTION, RETENTION_DAYS, Cache, CapacityError
+from .discovery import Discovery
 from .errors import NotModified, NotPublished, Paused, describe
 from .fetch import Validator
 from .ksp import KernelSupport
@@ -31,7 +32,7 @@ from .tmds import Inventory
 logger = logging.getLogger("isitfixed")
 MAX_BODY = 256 * 1024
 # Background-job sources back off after their first failure (they retry sooner than hourly instead).
-JOB_SOURCES = ("tmds-agents", "tmds-ksp")
+JOB_SOURCES = ("tmds-agents", "tmds-ksp", "discovery")
 # A non-stream lookup answers within this many seconds end to end, including waiting for a refresh slot or for
 # another request's refresh of the same CVE; on the deadline it returns what it has, with per-source errors.
 LOOKUP_DEADLINE = 180
@@ -421,6 +422,7 @@ STALL_AFTER = {
     "maintenance": PAUSE + STALL_MARGIN,
     "tmds-agents": Inventory.step_deadline + Inventory.pause + STALL_MARGIN,
     "tmds-ksp": KernelSupport.step_deadline + KernelSupport.pause + STALL_MARGIN,
+    "discovery": Discovery.step_deadline + Discovery.pause + STALL_MARGIN,
 }
 
 
@@ -469,6 +471,7 @@ def create_app(db_path=None, *, providers=None, clock=time.time, background=True
             jobs = dict(cache=cache, client=client, clock=clock, breaker=breaker, stats=stats)
             inventory = app.state.inventory = Inventory(**jobs)
             ksp = app.state.ksp = KernelSupport(**jobs)
+            discovery = app.state.discovery = Discovery(**jobs)
             workers = app.state.workers = {}
             if background:
                 workers["refresh"] = (service, asyncio.create_task(service.worker()))
@@ -476,6 +479,8 @@ def create_app(db_path=None, *, providers=None, clock=time.time, background=True
                 if providers is None and settings.tmds_enabled:
                     workers["tmds-agents"] = (inventory, asyncio.create_task(inventory.worker()))
                     workers["tmds-ksp"] = (ksp, asyncio.create_task(ksp.worker()))
+                if providers is None and settings.discovery_enabled:
+                    workers["discovery"] = (discovery, asyncio.create_task(discovery.worker()))
             try:
                 yield
             finally:
@@ -553,6 +558,7 @@ def create_app(db_path=None, *, providers=None, clock=time.time, background=True
             "commit": settings.commit or None,
             "manualRefresh": settings.manual_refresh,
             "tmds": settings.tmds_enabled,
+            "discovery": settings.discovery_enabled,
             "legal": legal.enabled(),
             "sourceUrl": settings.source_url or None,
             "retentionDays": RETENTION_DAYS,
@@ -564,6 +570,13 @@ def create_app(db_path=None, *, providers=None, clock=time.time, background=True
         if not settings.tmds_enabled:
             return {"enabled": False}
         return {"enabled": True, **app.state.inventory.snapshot(), "ksp": app.state.ksp.snapshot()}
+
+    @app.get("/api/discovery")
+    async def discovery(response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        if not settings.discovery_enabled:
+            return {"enabled": False}
+        return app.state.discovery.snapshot()
 
     @app.get("/api/health")
     async def health(response: Response):

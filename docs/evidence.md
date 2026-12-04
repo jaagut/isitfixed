@@ -61,6 +61,20 @@ carried over to them.
   safe result: 404 when the CVE Program has no such ID, 502 when sources failed.
 - Lookups that return neither a CVE record nor vendor evidence are not stored, so unknown IDs cannot fill the cache.
 
+## Suggested CVEs
+
+The overview suggests CVEs that CISA added to its Known Exploited Vulnerabilities (KEV) catalog in the last 14 days.
+The server builds one list for everyone each hour; requesting it sends nothing about a user's cases.
+
+- A KEV entry says a CVE is exploited somewhere, not that a user's systems are affected. Suggestions are not matched
+  against OS versions; tracking one shows what the vendors say.
+- **EPSS** (FIRST) is a prediction of exploitation in the next 30 days, not evidence; it is labelled as such. The
+  server reads the daily bulk file, never the per-CVE API, so no CVE IDs are sent to FIRST. It is fetched until the
+  day's scores are in, at most every six hours.
+- Each part fails on its own: the previous KEV list and EPSS scores are kept, and entries still leave the list once
+  they are older than 14 days.
+- The browser hides tracked and dismissed CVEs.
+
 ## Watches and retention
 
 - Saved browser cases are registered as watches under an anonymous workspace ID. Only CVE IDs and selected vendor

@@ -93,6 +93,7 @@ def test_config_endpoint_and_manual_refresh_switch(setup):
             "commit": client.app.state.settings.commit or None,
             "manualRefresh": False,
             "tmds": True,
+            "discovery": True,
             "legal": {"imprint": False, "privacy": False},
             "sourceUrl": "https://github.com/jaagut/isitfixed",
             "retentionDays": 10,
