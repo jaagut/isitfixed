@@ -1,6 +1,7 @@
 """Fetch official sources and normalize them to the browser's evidence schema."""
 
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -24,6 +25,10 @@ DEADLINES = {
     **dict.fromkeys(("record", "rhel", "sles", "ubuntu", "oracle", "rocky"), 30),
     **dict.fromkeys(("debian", "alpine", "arch", "alma"), 150),
 }
+# Per-CVE documents that answer conditional requests, and the validator kept for each (Red Hat ignores If-None-Match).
+VALIDATORS = {"record": "etag", "rhel": "last-modified", "sles": "etag"}
+# A stored validator is only reused by the code that parsed its document; any change to this file refetches in full.
+NORMALIZER = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
 # Overall limits for one shared download, independent of how long any requester waits for it.
 DOCUMENT_DEADLINE, BULK_DEADLINE = 30, 150
 DOCUMENT_LIMIT = 128 * MIB
@@ -529,16 +534,23 @@ class Providers:
             else:
                 task.add_done_callback(lambda _: self.pending.pop(url, None))
 
-    async def get_json(self, url):
-        """A per-CVE document; the deadline bounds the shared task itself, including waiting for admission."""
+    async def get_json(self, url, validator=None):
+        """A per-CVE document; the deadline bounds the shared task itself, including waiting for admission.
+
+        With a ``validator``, the request is conditional (see ``read_limited``) and the validator is updated.
+        """
+        key = (url, validator.value) if validator else url
 
         async def download():
             async with asyncio.timeout(DOCUMENT_DEADLINE), self.documents:
                 with self.memory.hold() as take:
-                    data = await read_limited(self.client, url, limit=DOCUMENT_LIMIT, take=take)
-                    return await asyncio.to_thread(json.loads, data)
+                    data = await read_limited(self.client, url, limit=DOCUMENT_LIMIT, take=take, validator=validator)
+                    return await asyncio.to_thread(json.loads, data), validator and validator.value
 
-        return await self.shared(url, download)
+        doc, value = await self.shared(key, download)
+        if validator:
+            validator.value = value  # also for requesters that joined another's download
+        return doc
 
     async def get_feed(self, url, kind):
         """The compact index of a bulk feed (``kind`` "debian", "alpine" or "arch"), kept in memory for up to an hour."""
@@ -641,24 +653,25 @@ class Providers:
             index[cve.decode()] = entries
         return index
 
-    async def get_document(self, url, missing):
+    async def get_document(self, url, missing, validator=None):
         try:
-            return await self.get_json(url)
+            return await self.get_json(url, validator)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 404:
                 raise NotPublished(missing) from None
             raise
 
-    async def record(self, cve):
+    async def record(self, cve, validator=None):
         doc = await self.get_document(
             f"https://cveawg.mitre.org/api/cve/{cve}",
             "CVE ID not found in the CVE Program (not published, reserved or mistyped).",
+            validator,
         )
         if doc.get("cveMetadata", {}).get("cveId") != cve or not doc.get("containers"):
             raise ValueError("Invalid CVE record")
         return doc
 
-    async def vendor(self, family, cve):
+    async def vendor(self, family, cve, validator=None):
         year = cve.split("-")[1]
         metadata = {}
         if family in CSAF_SOURCES:
@@ -671,7 +684,9 @@ class Providers:
             )
             vendor = {"rhel": "Red Hat", "sles": "SUSE", "oracle": "Oracle"}[family]
             result, metadata = csaf(
-                await self.get_document(url, f"{vendor} has not published a document for this CVE yet."), cve, family
+                await self.get_document(url, f"{vendor} has not published a document for this CVE yet.", validator),
+                cve,
+                family,
             )
         elif family == "ubuntu":
             url = f"https://ubuntu.com/security/cves/{cve}.json"

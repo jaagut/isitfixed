@@ -46,7 +46,7 @@ class FakeProviders:
     def prune(self, clear=False):
         pass
 
-    async def record(self, cve):
+    async def record(self, cve, validator=None):
         self.calls.append(("record", cve))
         await asyncio.sleep(0)
         if self.fail:
@@ -55,7 +55,7 @@ class FakeProviders:
             raise NotPublished("CVE ID not found in the CVE Program.")
         return {"cveMetadata": {"cveId": cve}, "containers": {"cna": {"title": "A case"}}}
 
-    async def vendor(self, family, cve):
+    async def vendor(self, family, cve, validator=None):
         self.calls.append((family, cve))
         if self.fail:
             raise ValueError("vendor offline")
@@ -543,10 +543,10 @@ def test_progressive_sources_publish_before_slow_vendor(tmp_path):
         gate = asyncio.Event()
 
         class Delayed(FakeProviders):
-            async def vendor(self, family, cve):
+            async def vendor(self, family, cve, validator=None):
                 if family == "ubuntu":
                     await gate.wait()
-                return await super().vendor(family, cve)
+                return await super().vendor(family, cve, validator)
 
         cache = Cache(tmp_path / "progress.sqlite")
         service = Service(cache, Delayed(clock), clock)
@@ -623,7 +623,7 @@ def test_deadline_keeps_completed_source_errors_while_another_source_is_pending(
             clock.now += 3601
             vendor = providers.vendor
 
-            async def refresh_vendor(family, cve):
+            async def refresh_vendor(family, cve, validator=None):
                 if family == "sles":
                     raise ValueError("bad upstream data")
                 await asyncio.Event().wait()
@@ -702,5 +702,75 @@ def test_invalid_rhel_derivative_data_is_a_source_error(tmp_path):
                 with pytest.raises(ValueError):
                     await provider.vendor(family, CVE)
             assert not provider.feeds
+
+    asyncio.run(run())
+
+
+def test_unchanged_documents_are_revalidated_without_refetching(tmp_path, monkeypatch):
+    cve = "CVE-2024-2511"
+    redhat = (Path(__file__).parent / "fixtures/redhat-cve-2024-2511.json").read_bytes()
+    record = {"cveMetadata": {"cveId": cve}, "containers": {"cna": {"title": "A case"}}}
+    suse = {"document": {"csaf_version": "2.0", "tracking": {"id": cve}}}
+    modified = "Mon, 23 Nov 2026 13:58:26 GMT"
+    conditions, failing = {}, set()
+
+    def handler(request):
+        host = request.url.host
+        if request.url.path.endswith("/index.txt"):
+            return httpx.Response(200, text="")
+        conditions[host] = request.headers.get("if-none-match") or request.headers.get("if-modified-since")
+        if host in failing:
+            return httpx.Response(503)
+        if host == "security.access.redhat.com":
+            # Red Hat ignores If-None-Match; only If-Modified-Since answers 304.
+            if conditions[host] == modified:
+                return httpx.Response(304)
+            return httpx.Response(200, content=redhat, headers={"Last-Modified": modified, "ETag": 'W/"rh"'})
+        tag = '"suse-1"' if host == "ftp.suse.com" else 'W/"mitre-1"'
+        if conditions[host] == tag:
+            return httpx.Response(304, headers={"ETag": tag})
+        return httpx.Response(200, json=suse if host == "ftp.suse.com" else record, headers={"ETag": tag})
+
+    async def run():
+        clock = Clock()
+        cache = Cache(tmp_path / "conditional.sqlite3")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            service = Service(cache, Providers(client, clock), clock)
+
+            async def refresh():
+                clock.now += 3600
+                conditions.clear()
+                return await service.get(cve, {"rhel", "sles"})
+
+            first = await service.get(cve, {"rhel", "sles"})
+            assert conditions == {"cveawg.mitre.org": None, "security.access.redhat.com": None, "ftp.suse.com": None}
+            assert first["vendorData"]["evidence"]["rhel8"]
+
+            second = await refresh()
+            assert conditions == {
+                "cveawg.mitre.org": 'W/"mitre-1"',
+                "security.access.redhat.com": modified,
+                "ftp.suse.com": '"suse-1"',
+            }
+            assert second["vendorData"]["evidence"] == first["vendorData"]["evidence"]
+            assert second["record"] == first["record"]
+            assert second["checked"] == clock.now * 1000
+            assert second["vendorData"]["sources"]["rhel"]["checked"] == clock.now * 1000
+            assert not second["vendorData"]["sources"]["rhel"].get("error")
+
+            # A failed result is not revalidated: the next fetch is unconditional.
+            failing.add("ftp.suse.com")
+            assert "error" in (await refresh())["vendorData"]["sources"]["sles"]
+            failing.clear()
+            await refresh()
+            assert conditions["ftp.suse.com"] is None
+            assert conditions["cveawg.mitre.org"] == 'W/"mitre-1"'
+
+            # New parsing code ignores validators stored by the old one.
+            monkeypatch.setattr("backend.main.NORMALIZER", "changed")
+            await refresh()
+            assert set(conditions.values()) == {None}
+            await refresh()
+            assert None not in conditions.values()
 
     asyncio.run(run())

@@ -21,6 +21,10 @@ class NotPublished(Exception):  # noqa: N818 - a "not published" signal, not an 
     """The source has no document for this CVE (HTTP 404)."""
 
 
+class NotModified(Exception):  # noqa: N818 - a "still current" signal, not an error
+    """The document still matches its validator (HTTP 304); the stored evidence is current."""
+
+
 class TooLarge(Exception):  # noqa: N818 - reads naturally as "response too large"
     """A download exceeded its size cap."""
 

@@ -83,8 +83,13 @@ def _ksp_membership(db, now):
         db.execute(statement)
 
 
+def _validators(db, now):
+    """Schema 4: per-source document validators (``{source: [normalizer, value]}``) for conditional refreshes."""
+    db.execute("ALTER TABLE cases ADD COLUMN validators TEXT NOT NULL DEFAULT '{}'")
+
+
 # Append new steps; never change what a released one does. PRAGMA user_version records the applied count.
-MIGRATIONS = [_baseline, _sanitize_errors, _ksp_membership]
+MIGRATIONS = [_baseline, _sanitize_errors, _ksp_membership, _validators]
 
 
 class CapacityError(Exception):
@@ -134,6 +139,7 @@ class Cache:
                 families=set(json.loads(row["families"])),
                 unwatched_since=row["unwatched_since"],
                 attempted=row["attempted"],
+                validators=json.loads(row["validators"]),
             )
             if row
             else None
@@ -151,14 +157,16 @@ class Cache:
     def put(self, cve, row):
         with self.db:
             self.db.execute(
-                "INSERT INTO cases VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,"
-                " families=excluded.families, attempted=excluded.attempted",
+                "INSERT INTO cases (id, payload, families, unwatched_since, attempted, validators)"
+                " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,"
+                " families=excluded.families, attempted=excluded.attempted, validators=excluded.validators",
                 (
                     cve,
                     json.dumps(row["payload"]),
                     json.dumps(sorted(row["families"])),
                     row["unwatched_since"],
                     row["attempted"],
+                    json.dumps(row.get("validators", {})),
                 ),
             )
 
