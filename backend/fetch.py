@@ -9,9 +9,21 @@ import asyncio
 import hashlib
 from contextlib import contextmanager
 
-from .errors import Busy, TooLarge
+from .errors import Busy, NotModified, TooLarge
 
 MIB = 1024 * 1024
+CONDITIONS = {"etag": "If-None-Match", "last-modified": "If-Modified-Since"}
+
+
+class Validator:
+    """A document's cache validator: ``header`` (``etag`` or ``last-modified``) names the response header to keep.
+
+    A ``value`` is sent as the matching condition; a successful download replaces it with the response's. ``url`` is
+    the document the value belongs to.
+    """
+
+    def __init__(self, header, value=None, url=None):
+        self.header, self.value, self.url = header, value, url
 
 
 class Budget:
@@ -47,14 +59,20 @@ def _check_declared(response, limit):
         raise TooLarge()
 
 
-async def read_limited(client, url, *, limit, deadline=None, take=None, **kwargs):
+async def read_limited(client, url, *, limit, deadline=None, take=None, validator=None, **kwargs):
     """Return the (decoded) response body, raising ``TooLarge``, ``Busy`` or ``TimeoutError``.
 
     ``take(count)`` (from ``Budget.hold``) accounts for buffered bytes; the caller keeps holding them while it uses
-    the result. ``deadline=None`` leaves the overall deadline to the caller.
+    the result. ``deadline=None`` leaves the overall deadline to the caller. With a ``validator`` that has a value,
+    the request is conditional and an unchanged document raises ``NotModified``.
     """
+    conditional = bool(validator and validator.value)
+    if conditional:
+        kwargs["headers"] = {CONDITIONS[validator.header]: validator.value}
     async with asyncio.timeout(deadline):
         async with client.stream("GET", url, **kwargs) as response:
+            if conditional and response.status_code == 304:
+                raise NotModified()
             response.raise_for_status()
             _check_declared(response, limit)
             data = bytearray()
@@ -64,6 +82,8 @@ async def read_limited(client, url, *, limit, deadline=None, take=None, **kwargs
                 if take:
                     take(2 * len(part))  # the buffer plus the final copy
                 data.extend(part)
+            if validator:
+                validator.value = response.headers.get(validator.header)
     return bytes(data)
 
 

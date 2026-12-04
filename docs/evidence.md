@@ -38,6 +38,9 @@ carried over to them.
 - A newly opened CVE is fetched on demand; fresh results are served from the SQLite cache.
 - The server refreshes watched CVEs hourly, including while no browser is open. It checks for due work and expired data
   every minute and catches up after a restart.
+- Hourly refreshes ask the CVE Program, Red Hat, SUSE and Oracle whether a document changed since the last successful fetch. An
+  unchanged document keeps its stored evidence and only updates its check time. A source whose last result failed, and
+  every source after a server update that changes parsing, is fetched in full.
 - Selecting an additional vendor family fetches only that family and does not reset the hourly refresh clock.
 - Each source has a time limit (30 seconds for per-CVE documents, 150 seconds for bulk feeds), so one slow vendor cannot
   hold up a response.

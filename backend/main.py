@@ -17,10 +17,11 @@ from pydantic import BaseModel, Field, field_validator
 from . import logs
 from .backoff import Breaker
 from .cache import RETENTION, RETENTION_DAYS, Cache, CapacityError
-from .errors import NotPublished, Paused, describe
+from .errors import NotModified, NotPublished, Paused, describe
+from .fetch import Validator
 from .ksp import KernelSupport
 from .legal import LegalPages
-from .providers import DEADLINES, FAMILIES, HOUR, Providers
+from .providers import DEADLINES, FAMILIES, HOUR, NORMALIZER, VALIDATORS, Providers
 from .ratelimit import RateLimiter, RateLimitMiddleware, client_address
 from .security import BodyLimit, SecurityHeaders, SelectiveGZip
 from .settings import Settings
@@ -146,6 +147,7 @@ class Service:
                     families=set(),
                     unwatched_since=None if self.cache.watched(cve) else now,
                     attempted=0,
+                    validators={},
                 )
                 self.cache.put(cve, row)
             missing = self.pending(families, row["families"], include_paused=True)
@@ -221,7 +223,7 @@ class Service:
             result = await asyncio.wait_for(work(), DEADLINES[name])
         except Exception as error:
             result = error
-            if not isinstance(error, NotPublished):
+            if not isinstance(error, (NotPublished, NotModified)):
                 self.stats.incr(f"failure.{name}")
         self.breaker.record(name, result)
         return result
@@ -233,26 +235,43 @@ class Service:
         return failure
 
     async def refresh(self, cve, row, sources, full=True, publish=None, pending=None):
-        payload, covered = row["payload"], row["families"]
+        payload, covered, validators = row["payload"], row["families"], row.setdefault("validators", {})
         families = sorted(set(sources) - {RECORD})
         fetch_record = full or RECORD in sources or not payload.get("record")
+
+        def condition(name):
+            """A conditional request only for current evidence that this code parsed; anything else refetches."""
+            if name not in VALIDATORS:
+                return None
+            normalizer, value, url = validators.get(name, (None, None, None)) if name in covered else (None, None, None)
+            return Validator(VALIDATORS[name], value if normalizer == NORMALIZER else None, url)
+
+        conditions = {name: condition(name) for name in [RECORD, *families]}
 
         async def area(name, work):
             return name, await self.fetch(name, work)
 
-        jobs = [asyncio.create_task(area(RECORD, lambda: self.providers.record(cve)))] if fetch_record else []
+        jobs = (
+            [asyncio.create_task(area(RECORD, lambda: self.providers.record(cve, conditions[RECORD])))]
+            if fetch_record
+            else []
+        )
         jobs += [
-            asyncio.create_task(area(family, lambda family=family: self.providers.vendor(family, cve)))
+            asyncio.create_task(
+                area(family, lambda family=family: self.providers.vendor(family, cve, conditions[family]))
+            )
             for family in families
         ]
         try:
             for job in asyncio.as_completed(jobs):
                 name, result = await job
                 now = self.clock()
-                answered = not isinstance(result, Exception) or isinstance(result, NotPublished)
+                answered = not isinstance(result, Exception) or isinstance(result, (NotPublished, NotModified))
                 if name == RECORD:
                     payload.pop("retryAfter", None)
-                    if isinstance(result, Exception):
+                    if isinstance(result, NotModified):
+                        payload["checked"] = int(now * 1000)
+                    elif isinstance(result, Exception):
                         payload.update(self.failure("CVE source unavailable", name, result))
                         if isinstance(result, NotPublished):
                             payload["notFound"] = True
@@ -262,7 +281,9 @@ class Service:
                         payload.pop("notFound", None)
                 else:
                     vendors = payload["vendorData"]
-                    if isinstance(result, NotPublished):
+                    if isinstance(result, NotModified):
+                        vendors["sources"][name]["checked"] = int(now * 1000)
+                    elif isinstance(result, NotPublished):
                         previous = {
                             k: v
                             for k, v in vendors["sources"].get(name, {}).items()
@@ -285,6 +306,12 @@ class Service:
                         evidence, source = result
                         vendors["evidence"].update(evidence)
                         vendors["sources"][name] = source
+                if not isinstance(result, NotModified):
+                    validator = conditions.get(name)
+                    if validator and validator.value and not isinstance(result, Exception):
+                        validators[name] = [NORMALIZER, validator.value, validator.url]
+                    else:
+                        validators.pop(name, None)
                 # Only a stored answer makes a source current; failures and pauses are retried.
                 if answered:
                     covered.add(name)

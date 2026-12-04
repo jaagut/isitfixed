@@ -526,7 +526,8 @@ def test_existing_databases_upgrade_in_place(tmp_path):
     db.commit()
     db.close()
     cache = Cache(path, clock=lambda: 1234.0)
-    assert cache.db.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert cache.db.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert cache.get(CVE)["validators"] == {}
     assert [tuple(row) for row in cache.db.execute("SELECT id, last_seen FROM workspaces")] == [(WORKSPACE, 1234.0)]
     assert cache.watched(CVE)
     upgraded = cache.get(CVE)["payload"]
