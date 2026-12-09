@@ -120,7 +120,16 @@ test('API errors use the detail text; 429 says when to retry', async () => {
     await assert.rejects(() => streamCase('CVE-2026-98432', [], true, () => {}), /Manual refresh is disabled/);
     globalThis.fetch = async () =>
       Response.json({ detail: 'Too many lookups.' }, { status: 429, headers: { 'Retry-After': '120' } });
-    await assert.rejects(() => fetchCase('CVE-2026-98432', []), /Too many lookups\. Try again in 2 min\./);
+    await assert.rejects(() => fetchCase('CVE-2026-98432', []), /^Error: Too many lookups\. Try again in 2 min\.$/);
+    globalThis.fetch = async () =>
+      Response.json(
+        { detail: 'Too many watch updates. Try again in 1 s.' },
+        { status: 429, headers: { 'Retry-After': '1' } },
+      );
+    await assert.rejects(
+      () => syncWatches([]),
+      (err) => err.message === 'Too many watch updates. Try again in 1 s.' && err.retryAfter === 1,
+    );
   } finally {
     globalThis.fetch = original;
   }

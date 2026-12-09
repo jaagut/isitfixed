@@ -259,7 +259,7 @@ class Cache:
         }
         for name, (before, after) in totals.items():
             if after > limits[name] and after > before:
-                raise CapacityError(429, "Watch capacity reached")
+                raise CapacityError(429, "Watch capacity reached.")
 
     def sync_watches(self, workspace, entries, now):
         self.replace_watches(workspace, entries, now)

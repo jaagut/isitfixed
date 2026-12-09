@@ -96,7 +96,7 @@ class RateLimitMiddleware:
             if wait := self.limiter.hit("requests", client, self.per_minute):
                 if self.on_reject:
                     self.on_reject("requests")
-                response = too_many(wait, f"Too many requests. Try again in {wait} seconds.")
+                response = too_many(wait, "Too many requests.")
                 await response(scope, receive, send)
                 return
         await self.app(scope, receive, send)
