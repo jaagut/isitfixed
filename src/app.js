@@ -650,6 +650,7 @@ async function addCase(id, error = null) {
   render();
   // A new case is fetched on demand; it never forces an upstream refresh.
   await refresh(c);
+  offerNotifications();
   return true;
 }
 // `force` asks the server to re-check upstream sources; only offered when the server allows it.
@@ -833,6 +834,22 @@ function showWelcome() {
   if (state.chooseOs && !disclaimerPending() && !welcome.open) settings.chooseOs();
 }
 welcome.addEventListener('close', focusCaseInput);
+// After a new case has loaded, explain desktop notifications once before the browser asks.
+const notifyDialog = $('#notify-dialog');
+function offerNotifications() {
+  if (state.notifyAsked || !settings.canNotify() || Notification.permission !== 'default') return;
+  setTimeout(() => {
+    if (state.notifyAsked || document.querySelector('dialog[open]')) return;
+    state.notifyAsked = true;
+    save();
+    notifyDialog.showModal();
+  }, 1500);
+}
+$('#notify-later').onclick = () => notifyDialog.close();
+$('#notify-allow').onclick = () => {
+  notifyDialog.close();
+  settings.requestNotifications();
+};
 
 // Global controls
 $('#search-chord').textContent = searchChord;

@@ -124,23 +124,28 @@ export function setupSettings(app) {
   };
   $('#tmds-toggle').onchange = (e) => app.setTmds(e.target.checked);
 
+  const canNotify = () => 'Notification' in window && window.isSecureContext;
   function notificationStatus() {
     const status = $('#notification-status');
-    if (!('Notification' in window)) status.textContent = 'Not supported by this browser.';
-    else if (Notification.permission === 'granted') status.textContent = 'Enabled for this site.';
-    else if (Notification.permission === 'denied') status.textContent = 'Blocked in the browser settings.';
+    if (!canNotify()) status.textContent = 'Not available in this browser or on this connection.';
+    else if (Notification.permission === 'granted')
+      status.textContent =
+        "On. You get a notification when a case changes while this tab is open. To turn them off, use your browser's site settings.";
+    else if (Notification.permission === 'denied')
+      status.textContent = 'Blocked. To use them, allow notifications for this site in your browser settings.';
     else status.textContent = '';
-    $('#notifications').hidden = !('Notification' in window) || Notification.permission === 'granted';
+    $('#notifications').hidden = !canNotify() || Notification.permission !== 'default';
   }
-  $('#notifications').onclick = async () => {
+  async function requestNotifications() {
     const p = await Notification.requestPermission();
     notificationStatus();
     app.toast(
       p === 'granted'
-        ? 'Desktop notifications enabled.'
-        : 'Desktop notifications are disabled. Updated cases are still marked in the sidebar.',
+        ? 'Desktop notifications on.'
+        : 'Desktop notifications are off. Updated cases are still marked in the sidebar.',
     );
-  };
+  }
+  $('#notifications').onclick = requestNotifications;
 
   $('#export').onclick = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(app.getState(), null, 2)], { type: 'application/json' }));
@@ -195,6 +200,8 @@ export function setupSettings(app) {
       dialog.showModal();
     },
     sync,
+    canNotify,
+    requestNotifications,
     chooseOs() {
       renderWelcome();
       welcome.showModal();

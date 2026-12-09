@@ -344,6 +344,20 @@
       <div id="welcome-products" class="product-choices sortable"></div>
       <button type="button" id="welcome-done" class="primary full">Done</button>
     </dialog>
+    <dialog id="notify-dialog" aria-labelledby="notify-title" aria-describedby="notify-text">
+      <h2 id="notify-title">Get notified when a case changes?</h2>
+      <p id="notify-text">
+        While <span class="product-name">Is It Fixed</span> is open in a tab, it keeps checking your cases. Your browser
+        can show a notification when one gets a new status, fix or mitigation, so you don't have to keep looking.
+      </p>
+      <p class="notify-hint">
+        Notifications come from this tab; nothing extra is sent to the server. You can change this later in Settings.
+      </p>
+      <div class="dialog-actions">
+        <button type="button" id="notify-later">Not now</button>
+        <button type="button" id="notify-allow" class="primary">Allow notifications</button>
+      </div>
+    </dialog>
     <div id="toast" role="status" aria-live="polite"></div>
     <script type="module" src="/src/app.js"></script>
   </body>
