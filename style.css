@@ -526,8 +526,8 @@ code {
 }
 kbd {
   font: 11px var(--font-mono);
-  background: #ffffff16;
-  border: 1px solid #ffffff30;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
   padding: 2px 5px;
   margin-left: auto;
