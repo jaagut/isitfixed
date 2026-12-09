@@ -16,6 +16,8 @@ from .fetch import MIB, read_limited
 from .jobs import HourlyJob
 
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+KEV_FALLBACK_URL = "https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json"
+KEV_URLS = (KEV_URL, KEV_FALLBACK_URL)
 EPSS_URL = "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
 KEV_LIMIT, EPSS_LIMIT, EPSS_TEXT_LIMIT = 16 * MIB, 16 * MIB, 64 * MIB
 DEADLINE = 120
@@ -31,8 +33,12 @@ def text(value, limit=200):
 
 def kev_entries(doc, since):
     """KEV entries added on or after the date ``since``, newest first."""
+    if not isinstance(doc, dict) or not isinstance(doc.get("vulnerabilities"), list):
+        raise ValueError("Unexpected KEV format")
     result = []
-    for item in doc.get("vulnerabilities", []) if isinstance(doc, dict) else []:
+    for item in doc["vulnerabilities"]:
+        if not isinstance(item, dict):
+            continue
         cve, added = item.get("cveID"), str(item.get("dateAdded"))[:10]
         if not isinstance(cve, str) or not CVE_ID.fullmatch(cve) or not DATE.fullmatch(added) or added < since:
             continue
@@ -86,6 +92,15 @@ class Discovery(HourlyJob):
         self.beat = time.monotonic()
         return await read_limited(self.client, url, limit=limit, deadline=DEADLINE)
 
+    async def fetch_kev(self, since):
+        last_error = None
+        for url in KEV_URLS:
+            try:
+                return kev_entries(json.loads(await self.download(url, KEV_LIMIT)), since)
+            except Exception as error:  # noqa: BLE001 - try the official mirror before failing
+                last_error = error
+        raise last_error
+
     async def run(self):
         now = self.clock()
         today = datetime.fromtimestamp(now, UTC).date()
@@ -98,7 +113,7 @@ class Discovery(HourlyJob):
             failure = failure or error
 
         try:
-            data["kev"] = kev_entries(json.loads(await self.download(KEV_URL, KEV_LIMIT)), since)
+            data["kev"] = await self.fetch_kev(since)
         except Exception as error:  # noqa: BLE001 - keep the previous list
             failed("KEV", error)
         # Also while CISA is unreachable, so that old additions still leave the list.
