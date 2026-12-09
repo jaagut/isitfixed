@@ -3267,6 +3267,9 @@ dialog input:not([type='checkbox']):not([type='file']) {
   gap: 12px;
   margin-top: 12px;
 }
+#notifications:disabled {
+  cursor: default;
+}
 .settings-row .muted:empty {
   display: none;
 }

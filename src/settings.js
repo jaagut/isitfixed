@@ -126,15 +126,17 @@ export function setupSettings(app) {
 
   const canNotify = () => 'Notification' in window && window.isSecureContext;
   function notificationStatus() {
-    const status = $('#notification-status');
-    if (!canNotify()) status.textContent = 'Not available in this browser or on this connection.';
-    else if (Notification.permission === 'granted')
-      status.textContent =
-        "On. You get a notification when a case changes while this tab is open. To turn them off, use your browser's site settings.";
-    else if (Notification.permission === 'denied')
-      status.textContent = 'Blocked. To use them, allow notifications for this site in your browser settings.';
-    else status.textContent = '';
-    $('#notifications').hidden = !canNotify() || Notification.permission !== 'default';
+    const button = $('#notifications'),
+      permission = canNotify() ? Notification.permission : 'unavailable';
+    button.textContent =
+      {
+        granted: '✓ Desktop notifications on',
+        denied: 'Desktop notifications blocked',
+        unavailable: 'Desktop notifications unavailable',
+      }[permission] || 'Enable desktop notifications';
+    button.disabled = permission !== 'default';
+    button.title = permission === 'granted' ? "Turn off in your browser's site settings" : '';
+    $('#notification-status').textContent = permission === 'denied' ? 'Allow them in your browser settings.' : '';
   }
   async function requestNotifications() {
     const p = await Notification.requestPermission();
