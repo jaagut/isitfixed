@@ -3014,6 +3014,9 @@ button.home-stat[aria-pressed='true'] {
   font-size: 10px;
   color: var(--text-faint);
 }
+.home-how {
+  margin-bottom: 18px;
+}
 .home-how ol {
   list-style: none;
   margin: 0;
