@@ -76,8 +76,9 @@ export function cvssChip(s) {
   return `<span class="cvss ${severity}" title="CVSS ${esc(s.cvssVersion)} · ${severity}">${esc(s.score.toFixed(1))}</span>`;
 }
 
-// Suggest archiving once every selected OS version is settled (fixed with no remaining
-// affected packages or not affected), and any kernel fix is not waiting on TMDS support.
+// Suggest archiving once every selected OS version is settled (every package entry fixed
+// or not affected), and any kernel fix is not waiting on TMDS support.
+const settledEntry = (e) => e.status === 'fixed' || e.status === 'unaffected' || Boolean(e.fix?.length);
 export function archiveHint(c, { tmdsOn = false, inventory = null, busy = null } = {}) {
   if (c.archived || c.error || busy?.has?.(c.id)) return null;
   if (!c.record && !c.vendorData) return null;
@@ -89,7 +90,7 @@ export function archiveHint(c, { tmdsOn = false, inventory = null, busy = null }
     if (!rowReady(c, p)) return null;
     const row = rowAssessment(c, p);
     if (row.status !== 'fix_available' && row.status !== 'unaffected') return null;
-    if (row.stillAffected.length) return null;
+    if (row.assessment.evidence.some((e) => !settledEntry(e))) return null;
     if (row.status === 'fix_available') {
       hasFix = true;
       if (tmdsOn && kernelFamilies.includes(p.family)) {

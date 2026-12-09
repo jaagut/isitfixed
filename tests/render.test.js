@@ -406,7 +406,7 @@ test('archiveHint and case banner: suggests archiving only once all selected OS 
   rejected.record.cveMetadata.state = 'REJECTED';
   assert.equal(archiveHint(rejected, ctx()), null);
 
-  // Suppressed when any selected OS has No data, is affected, or has a still-affected package.
+  // Suppressed when any selected OS has No data, is affected, or mixes fixed with unfixed/unknown/won't-fix packages.
   assert.equal(archiveHint({ ...c, products: ['rhel9', 'ubuntu2404'] }, ctx()), null);
   const partial = structuredClone(c);
   partial.vendorData.evidence.rhel9.push({
@@ -419,6 +419,29 @@ test('archiveHint and case banner: suggests archiving only once all selected OS 
     source: 'Red Hat VEX',
   });
   assert.equal(archiveHint(partial, ctx()), null);
+  const wontFix = structuredClone(c);
+  wontFix.vendorData.evidence.rhel9.push({
+    name: 'kernel-rt',
+    status: 'affected',
+    fix: [],
+    affected: ['kernel-rt'],
+    unaffected: [],
+    note: 'Will not fix',
+    links: [],
+    source: 'Red Hat VEX',
+  });
+  assert.equal(archiveHint(wontFix, ctx()), null);
+  const mixedUnknown = structuredClone(c);
+  mixedUnknown.vendorData.evidence.rhel9.push({
+    name: 'kernel-rt',
+    status: 'unknown',
+    fix: [],
+    affected: [],
+    unaffected: [],
+    links: [],
+    source: 'Red Hat VEX',
+  });
+  assert.equal(archiveHint(mixedUnknown, ctx()), null);
 
   // Suppressed while TMDS is on and kernel support is unloaded or still pending; shown when TMDS is off.
   assert.equal(archiveHint(c, ctx({ inventory: { data: null, error: null } })), null);
