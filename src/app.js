@@ -34,6 +34,7 @@ import {
   statusBar,
   cvssChip,
   caseActions,
+  archiveHint,
   logo,
   labels,
   STATUS_ORDER,
@@ -346,16 +347,20 @@ function caseAction(e) {
 function caseEntry(c) {
   // The status bar shows each status; screen readers get the summary as text.
   const description = esc(`Selected OS versions: ${statusDescription(c)}`),
-    archived = Boolean(c.archived);
+    archived = Boolean(c.archived),
+    hint = archiveHint(c, { tmdsOn: tmdsOn(), inventory, busy });
+  const settled = hint
+    ? `<span class="case-settled ${hint}">${hint === 'fixed' ? 'All fixed' : 'Not affected'}</span>`
+    : '';
   return [
     `<div class="case-entry ${archived ? 'archived' : ''}">`,
     `<button type="button" class="case-item" data-case="${c.id}">`,
-    `<span class="case-id">${c.id}${cvssChip(sum(c.record, state.cvss))}<span class="case-update" aria-label="Unread update" hidden>New</span></span>`,
+    `<span class="case-id">${c.id}${cvssChip(sum(c.record, state.cvss))}<span class="case-update" aria-label="Unread update" hidden>New</span>${settled}</span>`,
     `<small>${esc(c.record ? sum(c.record, state.cvss).title : c.savedTitle || 'Awaiting lookup')}</small>`,
     `<span class="visually-hidden">${description}</span>`,
     statusBar(c, { showChecked: true }),
     '</button>',
-    caseActions(c),
+    caseActions(c, hint),
     '</div>',
   ].join('');
 }
@@ -410,7 +415,10 @@ function renderSidebarEntries(list, cases, empty = '') {
     if (active === c.id) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
     const unread = row.querySelector('.case-update');
-    if (unread) unread.hidden = c.archived || !hasCaseUpdate(state, c);
+    const hasUpdate = !c.archived && hasCaseUpdate(state, c);
+    if (unread) unread.hidden = !hasUpdate;
+    const settled = row.querySelector('.case-settled');
+    if (settled) settled.hidden = hasUpdate;
   }
 }
 function updateSidebarCheckTimes() {
@@ -650,6 +658,7 @@ async function addCase(id, error = null) {
   render();
   // A new case is fetched on demand; it never forces an upstream refresh.
   await refresh(c);
+  offerNotifications();
   return true;
 }
 // `force` asks the server to re-check upstream sources; only offered when the server allows it.
@@ -833,6 +842,23 @@ function showWelcome() {
   if (state.chooseOs && !disclaimerPending() && !welcome.open) settings.chooseOs();
 }
 welcome.addEventListener('close', focusCaseInput);
+// After a new case has loaded, explain desktop notifications once before the browser asks.
+const notifyDialog = $('#notify-dialog');
+function offerNotifications() {
+  if (state.notifyAsked || !settings.canNotify() || Notification.permission !== 'default') return;
+  setTimeout(() => {
+    if (state.notifyAsked || document.querySelector('dialog[open]')) return;
+    state.notifyAsked = true;
+    save();
+    notifyDialog.showModal();
+    $('#notify-allow').focus();
+  }, 1500);
+}
+$('#notify-later').onclick = () => notifyDialog.close();
+$('#notify-allow').onclick = () => {
+  notifyDialog.close();
+  settings.requestNotifications();
+};
 
 // Global controls
 $('#search-chord').textContent = searchChord;

@@ -150,6 +150,8 @@
   --shadow-popover: 0 8px 25px #203c3220;
   --shadow-dialog: 0 20px 100px #19321d25;
   --shadow-toast: 0 6px 25px #172a2425;
+  --shadow-knob: 0 1px 2px #0000004d;
+  --toggle-knob: #fff;
   --scrollbar: auto;
 
   /* Home hero (dark green in both themes) */
@@ -168,6 +170,14 @@
   --hero-button-text: #173c30;
   --hero-button-bg: #e9f4d8;
   --hero-button-hover: #fff;
+  --hero-texture: #ffffff0b;
+  --hero-panel-bg: #ffffff14;
+  --hero-panel-border: #ffffff2a;
+  --hero-error-bg: #00000033;
+  --hero-error-icon: #1d4536;
+  --hero-chip-bg: #ffffff12;
+  --hero-chip-border: #ffffff30;
+  --hero-chip-hover: #ffffff26;
 
   /* Vendor logos are single-colour SVGs colourised with filters */
   --logo-rhel: invert(22%) sepia(98%) saturate(5656%) hue-rotate(353deg) brightness(96%) contrast(128%);
@@ -526,8 +536,8 @@ code {
 }
 kbd {
   font: 11px var(--font-mono);
-  background: #ffffff16;
-  border: 1px solid #ffffff30;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
   padding: 2px 5px;
   margin-left: auto;
@@ -1050,18 +1060,38 @@ span.product-name {
   margin: 7px 0 0;
   font-size: 11px;
 }
-.case-update {
+.case-update,
+.case-settled {
   margin-left: auto;
   flex-shrink: 0;
   font-size: 9px;
   letter-spacing: 0.4px;
   font-weight: 650;
-  color: var(--new-text);
-  background: var(--new-bg);
-  border: 1px solid var(--new-border);
   border-radius: 4px;
   padding: 2px 5px;
   line-height: 1.4;
+  transition: opacity 0.12s;
+}
+.case-update {
+  color: var(--new-text);
+  background: var(--new-bg);
+  border: 1px solid var(--new-border);
+}
+.case-settled.fixed {
+  color: var(--fix-text);
+  background: var(--fix-bg);
+  border: 1px solid var(--fix-border);
+}
+.case-settled.unaffected {
+  color: var(--unaffected-text);
+  background: var(--unaffected-bg);
+  border: 1px solid var(--unaffected-border);
+}
+.case-entry:hover .case-settled,
+.case-entry:focus-within .case-settled,
+.case-entry:hover .case-update,
+.case-entry:focus-within .case-update {
+  opacity: 0;
 }
 
 /* Share, archive and delete; shown on hover or focus (always on touch and small screens). */
@@ -1095,6 +1125,18 @@ span.product-name {
   color: var(--text-muted);
 }
 .case-actions button:hover {
+  color: var(--action-hover-text);
+  background: var(--action-hover-bg);
+}
+.case-actions .archive-hint-btn.fixed {
+  color: var(--fix-text);
+  background: var(--fix-bg);
+}
+.case-actions .archive-hint-btn.unaffected {
+  color: var(--unaffected-text);
+  background: var(--unaffected-bg);
+}
+.case-actions .archive-hint-btn:hover {
   color: var(--action-hover-text);
   background: var(--action-hover-bg);
 }
@@ -1668,6 +1710,47 @@ span.product-name {
   background: var(--surface-muted);
   border-color: var(--border);
   color: var(--text-soft);
+}
+.archive-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  color: var(--text-control);
+}
+.archive-hint.fixed {
+  background: var(--fix-tile-bg);
+  border-color: var(--fix-tile-border);
+}
+.archive-hint.fixed strong {
+  color: var(--fix-text);
+}
+.archive-hint.unaffected {
+  background: var(--unaffected-bg);
+  border-color: var(--unaffected-border);
+}
+.archive-hint.unaffected strong {
+  color: var(--unaffected-text);
+}
+.archive-hint-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 11px 0 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text);
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+.archive-hint-action:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent-border);
+}
+.archive-hint-action svg {
+  color: currentColor;
 }
 .row-advisories a,
 .source-link a,
@@ -2638,7 +2721,7 @@ div.fact {
   top: -30px;
   width: 320px;
   height: 320px;
-  background: repeating-linear-gradient(135deg, #ffffff0b 0 2px, transparent 2px 14px);
+  background: repeating-linear-gradient(135deg, var(--hero-texture) 0 2px, transparent 2px 14px);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -2674,8 +2757,8 @@ div.fact {
   align-items: center;
   gap: 8px;
   max-width: 640px;
-  background: #ffffff14;
-  border: 1px solid #ffffff2a;
+  background: var(--hero-panel-bg);
+  border: 1px solid var(--hero-panel-border);
   border-radius: 11px;
   padding: 6px;
 }
@@ -2725,10 +2808,10 @@ div.fact {
 .home-hero .field-error {
   max-width: 640px;
   color: var(--hero-error);
-  background: #00000033;
+  background: var(--hero-error-bg);
 }
 .home-hero .field-error::before {
-  color: #1d4536;
+  color: var(--hero-error-icon);
   background: var(--hero-error);
 }
 .home-examples {
@@ -2741,15 +2824,15 @@ div.fact {
   color: var(--hero-muted);
 }
 .example {
-  background: #ffffff12;
-  border: 1px solid #ffffff30;
+  background: var(--hero-chip-bg);
+  border: 1px solid var(--hero-chip-border);
   color: var(--hero-text);
   font: 600 11px var(--font-mono);
   padding: 5px 10px;
   border-radius: 999px;
 }
 .example:hover {
-  background: #ffffff26;
+  background: var(--hero-chip-hover);
 }
 
 /* Status tiles are filter toggles. */
@@ -3160,8 +3243,8 @@ dialog input:not([type='checkbox']):not([type='file']) {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px #0000004d;
+  background: var(--toggle-knob);
+  box-shadow: var(--shadow-knob);
   transition: transform 0.15s;
 }
 .toggle input[type='checkbox']:checked {
@@ -3218,6 +3301,22 @@ dialog input:not([type='checkbox']):not([type='file']) {
   margin-bottom: 4px;
   outline: none;
 }
+#notify-dialog {
+  width: 460px;
+}
+#notify-dialog h2 {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+#notify-dialog .notify-hint {
+  font-size: 12px;
+  margin-bottom: 20px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
 #welcome-products {
   margin-bottom: 16px;
 }
@@ -3250,6 +3349,9 @@ dialog input:not([type='checkbox']):not([type='file']) {
   align-items: center;
   gap: 12px;
   margin-top: 12px;
+}
+#notifications:disabled {
+  cursor: default;
 }
 .settings-row .muted:empty {
   display: none;
@@ -3515,6 +3617,9 @@ dialog:not([open]) {
   .case-actions {
     opacity: 1;
     pointer-events: auto;
+  }
+  .case-settled {
+    display: none;
   }
 }
 @media (max-width: 1100px) {

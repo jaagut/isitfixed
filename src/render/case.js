@@ -6,7 +6,7 @@ import { rowAssessment, CNA_SOURCE, cleanMitigation, listNames } from '../rows.j
 import { kernelSupport, supportSummary, productInventory, isKernelFix, kspName, kernelFamilies } from '../tmds.js';
 import { sourceCards, sourceSummary, SOURCE_STATES } from '../sources.js';
 import { esc, safeURL, externalLink, sourceLink, isSafeURL, date, time, day, plural, icons } from '../util.js';
-import { labels, badge, selected, sum, statusCounts, logo } from './common.js';
+import { labels, badge, selected, sum, statusCounts, logo, archiveHint } from './common.js';
 
 export function renderCase(c, ctx) {
   const s = sum(c.record, ctx.state.cvss);
@@ -17,7 +17,7 @@ export function renderCase(c, ctx) {
   const summary = sourceSummary(cards);
   return [
     caseHeader(c, s, ctx, summary),
-    caseAlerts(c, s),
+    caseAlerts(c, s, archiveHint(c, ctx)),
     caseOverview(c, s, ctx),
     productsSection(c, ctx),
     sourcesSection(cards, summary),
@@ -60,7 +60,7 @@ function caseHeader(c, s, ctx, summary) {
   ].join('');
 }
 
-function caseAlerts(c, s) {
+function caseAlerts(c, s, hint = null) {
   const alerts = [];
   if (c.archived) {
     const until = 'This case is not checked for updates until you unarchive it.';
@@ -72,6 +72,15 @@ function caseAlerts(c, s) {
   }
   if (s.rejected)
     alerts.push('<div class="alert">This CVE has been rejected. Review the source before taking action.</div>');
+  if (hint) {
+    const text =
+      hint === 'fixed'
+        ? '<strong>All affected OS versions have a fix.</strong> Archive this case once you’ve patched to stop checking it for updates.'
+        : '<strong>None of the selected OS versions are affected.</strong> Archive this case if you no longer need to watch it.';
+    alerts.push(
+      `<div class="alert archive-hint ${hint}"><span>${text}</span><button type="button" class="archive-hint-action" data-archive="${esc(c.id)}">${icons.archive}Archive</button></div>`,
+    );
+  }
   return alerts.join('');
 }
 
