@@ -64,7 +64,8 @@ carried over to them.
 ## Suggested CVEs
 
 The overview suggests CVEs that CISA added to its Known Exploited Vulnerabilities (KEV) catalog in the last 14 days.
-The server builds one list for everyone each hour; requesting it sends nothing about a user's cases.
+The server builds one list for everyone each hour, falling back to CISA's official `cisagov/kev-data` mirror on GitHub
+if `cisa.gov` is unreachable; requesting it sends nothing about a user's cases.
 
 - A KEV entry says a CVE is exploited somewhere, not that a user's systems are affected. Suggestions are not matched
   against OS versions; tracking one shows what the vendors say.

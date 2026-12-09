@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from backend.backoff import Breaker
 from backend.cache import Cache
-from backend.discovery import EPSS_URL, KEV_URL, Discovery, epss_scores
+from backend.discovery import EPSS_URL, KEV_FALLBACK_URL, KEV_URL, Discovery, epss_scores
 from backend.errors import TooLarge
 from backend.main import create_app
 from backend.settings import Settings
@@ -46,7 +46,8 @@ RESPONSES = {KEV_URL: KEV, EPSS_URL: EPSS}
 
 
 def test_lists_recent_kev_additions_newest_first_with_epss(tmp_path):
-    snapshot, _ = run_job(tmp_path, RESPONSES)
+    snapshot, requested = run_job(tmp_path, RESPONSES)
+    assert KEV_FALLBACK_URL not in requested
     assert snapshot["error"] is None and snapshot["epssDate"] == "2026-12-04" and snapshot["windowDays"] == 14
     # The Synology entry was added on November 18, more than 14 days ago.
     typo3, geoserver = snapshot["candidates"]
@@ -61,13 +62,23 @@ def test_lists_recent_kev_additions_newest_first_with_epss(tmp_path):
     assert geoserver["epss"] == {"score": 0.71195, "percentile": 0.99419}
 
 
+def test_kev_falls_back_to_official_github_mirror(tmp_path):
+    for i, primary in enumerate((403, b"<html>blocked</html>", b'{"error": "blocked"}')):
+        path = tmp_path / f"case-{i}"
+        path.mkdir()
+        snapshot, requested = run_job(path, {KEV_URL: primary, KEV_FALLBACK_URL: KEV, EPSS_URL: EPSS})
+        assert snapshot["error"] is None
+        assert [c["id"] for c in snapshot["candidates"]] == ["CVE-2026-125160", "CVE-2026-129243"]
+        assert requested[:2] == [KEV_URL, KEV_FALLBACK_URL]
+
+
 def test_a_failing_feed_keeps_the_previous_list_and_old_entries_still_leave(tmp_path):
     run_job(tmp_path, RESPONSES)
-    snapshot, requested = run_job(tmp_path, {KEV_URL: 503}, now=NOW + DAY)
+    snapshot, requested = run_job(tmp_path, {KEV_URL: 503, KEV_FALLBACK_URL: 503}, now=NOW + DAY)
     assert snapshot["error"] and len(snapshot["candidates"]) == 2
     assert EPSS_URL in requested and snapshot["candidates"][1]["epss"]  # a new day; the failure keeps the scores
-    # Two weeks after the GeoServer entry, while CISA is still unreachable.
-    snapshot, _ = run_job(tmp_path, {KEV_URL: 503}, now=NOW + 8 * DAY)
+    # Two weeks after the GeoServer entry, while both KEV endpoints are still unreachable.
+    snapshot, _ = run_job(tmp_path, {KEV_URL: 503, KEV_FALLBACK_URL: 503}, now=NOW + 8 * DAY)
     assert [c["id"] for c in snapshot["candidates"]] == ["CVE-2026-125160"]
     assert snapshot["candidates"][0]["epss"] is None
 
