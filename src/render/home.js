@@ -12,6 +12,7 @@ import {
   statusDescription,
   statusBar,
   archiveCaseAction,
+  archiveHint,
   cvssChip,
 } from './common.js';
 
@@ -54,7 +55,7 @@ function homeCaseRow(c, ctx) {
     '</span>',
     '</button>',
     // Top right like the sidebar's actions, shown on hover, so it never moves with the meter.
-    `<span class="case-actions">${archiveCaseAction(c)}</span>`,
+    `<span class="case-actions">${archiveCaseAction(c, archiveHint(c, ctx))}</span>`,
     '</div>',
   ].join('');
 }

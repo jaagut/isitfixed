@@ -1,7 +1,8 @@
 // Markup shared by the sidebar, the home page and the case page. Functions
 // return HTML strings; every dynamic value is escaped here.
 import { PRODUCTS, VENDORS, summary } from '../data.js';
-import { rowStatus, shortName } from '../rows.js';
+import { rowAssessment, rowReady, rowStatus, shortName } from '../rows.js';
+import { kernelSupport, productInventory, isKernelFix, kernelFamilies } from '../tmds.js';
 import { esc, icons } from '../util.js';
 
 export const STATUS_ORDER = ['affected', 'fix_available', 'inconclusive', 'unaffected', 'unknown'];
@@ -75,22 +76,61 @@ export function cvssChip(s) {
   return `<span class="cvss ${severity}" title="CVSS ${esc(s.cvssVersion)} · ${severity}">${esc(s.score.toFixed(1))}</span>`;
 }
 
+// Suggest archiving once every selected OS version is settled (every package entry fixed
+// or not affected), and any kernel fix is not waiting on TMDS support.
+const settledEntry = (e) => e.status === 'fixed' || e.status === 'unaffected' || Boolean(e.fix?.length);
+export function archiveHint(c, { tmdsOn = false, inventory = null, busy = null } = {}) {
+  if (c.archived || c.error || busy?.has?.(c.id)) return null;
+  if (!c.record && !c.vendorData) return null;
+  if (c.record?.cveMetadata?.state === 'REJECTED') return null;
+  const products = selected(c);
+  if (!products.length) return null;
+  let hasFix = false;
+  for (const p of products) {
+    if (!rowReady(c, p)) return null;
+    const row = rowAssessment(c, p);
+    if (row.status !== 'fix_available' && row.status !== 'unaffected') return null;
+    if (row.assessment.evidence.some((e) => !settledEntry(e))) return null;
+    if (row.status === 'fix_available') {
+      hasFix = true;
+      if (tmdsOn && kernelFamilies.includes(p.family)) {
+        const kernels = row.fixes.filter(isKernelFix);
+        if (kernels.length) {
+          if (!inventory?.data || !(inventory.data.checked || inventory.data.ksp?.checked)) return null;
+          const t = kernelSupport(p.family, kernels, productInventory(inventory.data, p.id));
+          if (t.status !== 'supported' && t.status !== 'none') return null;
+        }
+      }
+    }
+  }
+  return hasFix ? 'fixed' : 'unaffected';
+}
+
 // Case actions sit alongside the case-opening button.
-const iconButton = (attrs, label, icon) =>
-  `<button type="button" ${attrs} aria-label="${label}" title="${label}">${icon}</button>`;
-export function archiveCaseAction(c) {
+const iconButton = (attrs, label, icon, title = label) =>
+  `<button type="button" ${attrs} aria-label="${label}" title="${title}">${icon}</button>`;
+export function archiveCaseAction(c, hint = null) {
+  const action = c.archived ? 'Unarchive' : 'Archive';
+  const tip =
+    hint === 'fixed'
+      ? 'All affected OS versions have a fix — archive'
+      : hint === 'unaffected'
+        ? 'Not affected on selected OS versions — archive'
+        : action;
+  const cls = hint ? `archive-case-action archive-hint-btn ${hint}` : 'archive-case-action';
   return iconButton(
-    `class="archive-case-action" data-archive="${c.id}"`,
-    `${c.archived ? 'Unarchive' : 'Archive'} ${c.id}`,
+    `class="${cls}" data-archive="${c.id}"`,
+    `${action} ${c.id}`,
     c.archived ? icons.unarchive : icons.archive,
+    tip,
   );
 }
-export function caseActions(c) {
+export function caseActions(c, hint = null) {
   return [
     '<span class="case-actions">',
-    iconButton(`data-share="${c.id}"`, `Share ${c.id}`, icons.share),
-    archiveCaseAction(c),
-    iconButton(`class="delete-case" data-delete="${c.id}"`, `Delete ${c.id}`, icons.trash),
+    iconButton(`data-share="${c.id}"`, `Share ${c.id}`, icons.share, 'Share'),
+    archiveCaseAction(c, hint),
+    iconButton(`class="delete-case" data-delete="${c.id}"`, `Delete ${c.id}`, icons.trash, 'Delete'),
     '</span>',
   ].join('');
 }
