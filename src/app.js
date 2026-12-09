@@ -843,6 +843,7 @@ function offerNotifications() {
     state.notifyAsked = true;
     save();
     notifyDialog.showModal();
+    $('#notify-allow').focus();
   }, 1500);
 }
 $('#notify-later').onclick = () => notifyDialog.close();
