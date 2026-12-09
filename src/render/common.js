@@ -96,9 +96,9 @@ export function archiveHint(c, { tmdsOn = false, inventory = null, busy = null }
       if (tmdsOn && kernelFamilies.includes(p.family)) {
         const kernels = row.fixes.filter(isKernelFix);
         if (kernels.length) {
-          if (!inventory?.data) return null;
+          if (!inventory?.data || !(inventory.data.checked || inventory.data.ksp?.checked)) return null;
           const t = kernelSupport(p.family, kernels, productInventory(inventory.data, p.id));
-          if (t.status === 'pending' || t.status === 'partial') return null;
+          if (t.status !== 'supported' && t.status !== 'none') return null;
         }
       }
     }

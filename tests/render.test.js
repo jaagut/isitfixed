@@ -443,8 +443,19 @@ test('archiveHint and case banner: suggests archiving only once all selected OS 
   });
   assert.equal(archiveHint(mixedUnknown, ctx()), null);
 
-  // Suppressed while TMDS is on and kernel support is unloaded or still pending; shown when TMDS is off.
+  // Suppressed while TMDS is on and kernel support is unloaded, unchecked, unknown, or still pending; shown when TMDS is off.
   assert.equal(archiveHint(c, ctx({ inventory: { data: null, error: null } })), null);
+  assert.equal(
+    archiveHint(c, ctx({ inventory: { data: { products: {}, ksp: { products: {} } }, error: null } })),
+    null,
+  );
+  assert.equal(
+    archiveHint(
+      c,
+      ctx({ inventory: { data: { products: {}, checked: NOW, ksp: { products: {}, checked: NOW } }, error: null } }),
+    ),
+    null,
+  );
   const pendingInv = structuredClone(inventory);
   pendingInv.data.products.rhel9[0].kernels = ['5_14_0_400_1_1_el9_4_x86_64'];
   pendingInv.data.ksp.products.rhel9[0].kernels = [['5.14.0-400.1.1.el9_4.x86_64', 'default', '20.0.3-35000', false]];
