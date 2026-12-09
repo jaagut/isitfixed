@@ -3218,6 +3218,22 @@ dialog input:not([type='checkbox']):not([type='file']) {
   margin-bottom: 4px;
   outline: none;
 }
+#notify-dialog {
+  width: 460px;
+}
+#notify-dialog h2 {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+#notify-dialog .notify-hint {
+  font-size: 12px;
+  margin-bottom: 20px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
 #welcome-products {
   margin-bottom: 16px;
 }
@@ -3250,6 +3266,9 @@ dialog input:not([type='checkbox']):not([type='file']) {
   align-items: center;
   gap: 12px;
   margin-top: 12px;
+}
+#notifications:disabled {
+  cursor: default;
 }
 .settings-row .muted:empty {
   display: none;

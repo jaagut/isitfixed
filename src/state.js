@@ -165,6 +165,7 @@ export function validateState(s, report = {}, now = Date.now()) {
   s.auto = s.auto !== false;
   if (s.disclaimerAccepted !== undefined && typeof s.disclaimerAccepted !== 'string') delete s.disclaimerAccepted;
   if (s.chooseOs !== true) delete s.chooseOs;
+  if (s.notifyAsked !== true) delete s.notifyAsked;
   return s;
 }
 

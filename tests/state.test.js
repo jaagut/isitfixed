@@ -35,10 +35,13 @@ test('invalid optional fields are repaired; invalid workspaces are rejected', ()
     ...defaultState(),
     tmds: false,
     disclaimerAccepted: 42,
+    notifyAsked: 'yes',
     cases: [{ id: 'CVE-2024-1086', products: [], notes: '', actionBaseline: { rows: 'x' } }],
   });
   assert.equal(s.tmds, false);
   assert.equal(s.disclaimerAccepted, undefined);
+  assert.equal(s.notifyAsked, undefined);
+  assert.equal(validateState({ ...defaultState(), notifyAsked: true }).notifyAsked, true);
   assert.equal(s.cases[0].actionBaseline, undefined);
   assert.throws(() => validateState({ version: 2 }), /Invalid workspace/);
   assert.throws(() => validateState(null), /Invalid workspace/);

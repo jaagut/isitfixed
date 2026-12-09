@@ -124,23 +124,30 @@ export function setupSettings(app) {
   };
   $('#tmds-toggle').onchange = (e) => app.setTmds(e.target.checked);
 
+  const canNotify = () => 'Notification' in window && window.isSecureContext;
   function notificationStatus() {
-    const status = $('#notification-status');
-    if (!('Notification' in window)) status.textContent = 'Not supported by this browser.';
-    else if (Notification.permission === 'granted') status.textContent = 'Enabled for this site.';
-    else if (Notification.permission === 'denied') status.textContent = 'Blocked in the browser settings.';
-    else status.textContent = '';
-    $('#notifications').hidden = !('Notification' in window) || Notification.permission === 'granted';
+    const button = $('#notifications'),
+      permission = canNotify() ? Notification.permission : 'unavailable';
+    button.textContent =
+      {
+        granted: '✓ Desktop notifications on',
+        denied: 'Desktop notifications blocked',
+        unavailable: 'Desktop notifications unavailable',
+      }[permission] || 'Enable desktop notifications';
+    button.disabled = permission !== 'default';
+    button.title = permission === 'granted' ? "Turn off in your browser's site settings" : '';
+    $('#notification-status').textContent = permission === 'denied' ? 'Allow them in your browser settings.' : '';
   }
-  $('#notifications').onclick = async () => {
+  async function requestNotifications() {
     const p = await Notification.requestPermission();
     notificationStatus();
     app.toast(
       p === 'granted'
-        ? 'Desktop notifications enabled.'
-        : 'Desktop notifications are disabled. Updated cases are still marked in the sidebar.',
+        ? 'Desktop notifications on.'
+        : 'Desktop notifications are off. Updated cases are still marked in the sidebar.',
     );
-  };
+  }
+  $('#notifications').onclick = requestNotifications;
 
   $('#export').onclick = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(app.getState(), null, 2)], { type: 'application/json' }));
@@ -195,6 +202,8 @@ export function setupSettings(app) {
       dialog.showModal();
     },
     sync,
+    canNotify,
+    requestNotifications,
     chooseOs() {
       renderWelcome();
       welcome.showModal();
