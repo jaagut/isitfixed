@@ -25,7 +25,7 @@ env:
 jobs:
   scan:
     name: Scan ${{ matrix.target }} image
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
@@ -116,12 +116,28 @@ jobs:
 
       - name: Fail on fixable critical or high vulnerabilities
         if: steps.pull.outputs.skip != 'true'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          version: ${{ env.TRIVY_VERSION }}
-          skip-setup-trivy: true
-          image-ref: isitfixed:scan
-          format: table
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: "1"
+        # Trivy maps CRITICAL and HIGH severities to SARIF level "error".
+        run: |
+          python3 - <<'PY'
+          import json, sys
+
+          with open("trivy-results.sarif", encoding="utf-8") as fh:
+              sarif = json.load(fh)
+
+          findings = []
+          for run in sarif.get("runs", []):
+              rules = {
+                  r["id"]: r.get("defaultConfiguration", {}).get("level")
+                  for r in run.get("tool", {}).get("driver", {}).get("rules", [])
+              }
+              for res in run.get("results", []):
+                  level = res.get("level") or rules.get(res.get("ruleId"))
+                  if level == "error":
+                      msg = res.get("message", {}).get("text", "").splitlines()[0]
+                      findings.append(f"- {res.get('ruleId')}: {msg}")
+
+          if findings:
+              print("Fixable CRITICAL/HIGH vulnerabilities found:")
+              print("\n".join(findings))
+              sys.exit(1)
+          PY
