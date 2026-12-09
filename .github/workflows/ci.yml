@@ -20,9 +20,9 @@ env:
   TRIVY_VERSION: "v0.76.2"
 
 jobs:
-  pre-commit:
-    name: Pre-commit
-    runs-on: ubuntu-24.04
+  checks:
+    name: Checks
+    runs-on: ubuntu-slim
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -39,7 +39,7 @@ jobs:
       - name: Read pnpm version
         id: pnpm-version
         # The pnpm version lives in package.json devDependencies, where Dependabot updates it.
-        run: echo "version=$(node -p "require('./package.json').devDependencies.pnpm")" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(jq -r '.devDependencies.pnpm' package.json)" >> "$GITHUB_OUTPUT"
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -66,56 +66,8 @@ jobs:
       - name: Run pre-commit
         run: uv run pre-commit run --all-files --show-diff-on-failure --color always
 
-  python-tests:
-    name: Python tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --frozen
-
       - name: Run pytest
         run: uv run pytest
-
-  js-tests:
-    name: JavaScript tests and build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Read pnpm version
-        id: pnpm-version
-        # The pnpm version lives in package.json devDependencies, where Dependabot updates it.
-        run: echo "version=$(node -p "require('./package.json').devDependencies.pnpm")" >> "$GITHUB_OUTPUT"
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ steps.pnpm-version.outputs.version }}
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
 
       - name: Run node --test
         run: node --test
@@ -186,12 +138,28 @@ jobs:
           category: trivy-image
 
       - name: Fail on fixable critical or high vulnerabilities
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          version: ${{ env.TRIVY_VERSION }}
-          skip-setup-trivy: true
-          image-ref: isitfixed:ci
-          format: table
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: "1"
+        # Trivy maps CRITICAL and HIGH severities to SARIF level "error".
+        run: |
+          python3 - <<'PY'
+          import json, sys
+
+          with open("trivy-results.sarif", encoding="utf-8") as fh:
+              sarif = json.load(fh)
+
+          findings = []
+          for run in sarif.get("runs", []):
+              rules = {
+                  r["id"]: r.get("defaultConfiguration", {}).get("level")
+                  for r in run.get("tool", {}).get("driver", {}).get("rules", [])
+              }
+              for res in run.get("results", []):
+                  level = res.get("level") or rules.get(res.get("ruleId"))
+                  if level == "error":
+                      msg = res.get("message", {}).get("text", "").splitlines()[0]
+                      findings.append(f"- {res.get('ruleId')}: {msg}")
+
+          if findings:
+              print("Fixable CRITICAL/HIGH vulnerabilities found:")
+              print("\n".join(findings))
+              sys.exit(1)
+          PY
