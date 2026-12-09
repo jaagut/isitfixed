@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderCase } from '../src/render/case.js';
 import { renderHome } from '../src/render/home.js';
+import { archiveHint, caseActions } from '../src/render/common.js';
 import { DEFAULT_CONFIG } from '../src/api.js';
 import { defaultState } from '../src/state.js';
 
@@ -381,4 +382,65 @@ test('RHEL derivative rows name their advisories; only Oracle has a CVE page', (
     rowHTML(html, 'oracle9'),
     />ELSA-2025-10699 ↗<\/a><\/span><a href="https:\/\/linux\.oracle\.com\/cve\/CVE-2024-1086\.html" [^>]*>Oracle CVE page ↗<\/a>/,
   );
+});
+
+test('archiveHint and case banner: suggests archiving only once all selected OS versions are settled', () => {
+  // Default fixture c has rhel9 fixed (with TMDS supported) and windows11 unaffected.
+  assert.equal(archiveHint(c, ctx()), 'fixed');
+  const fixedHtml = renderCase(c, ctx());
+  assert.match(fixedHtml, /class="alert archive-hint fixed"/);
+  assert.match(fixedHtml, /All affected OS versions have a fix\./);
+  assert.match(fixedHtml, /class="archive-hint-action" data-archive="CVE-2024-1086"/);
+
+  // All selected OS versions unaffected.
+  const unaff = { ...structuredClone(c), products: ['windows11'] };
+  assert.equal(archiveHint(unaff, ctx()), 'unaffected');
+  assert.match(renderCase(unaff, ctx()), /class="alert archive-hint unaffected"/);
+
+  // Suppressed when archived, busy, errored, rejected, or without products.
+  assert.equal(archiveHint({ ...c, archived: NOW }, ctx()), null);
+  assert.equal(archiveHint(c, ctx({ busy: new Set([ID]) })), null);
+  assert.equal(archiveHint({ ...c, error: 'Offline' }, ctx()), null);
+  assert.equal(archiveHint({ ...c, products: [] }, ctx()), null);
+  const rejected = structuredClone(c);
+  rejected.record.cveMetadata.state = 'REJECTED';
+  assert.equal(archiveHint(rejected, ctx()), null);
+
+  // Suppressed when any selected OS has No data, is affected, or has a still-affected package.
+  assert.equal(archiveHint({ ...c, products: ['rhel9', 'ubuntu2404'] }, ctx()), null);
+  const partial = structuredClone(c);
+  partial.vendorData.evidence.rhel9.push({
+    name: 'kernel-rt',
+    status: 'affected',
+    fix: [],
+    affected: ['kernel-rt'],
+    unaffected: [],
+    links: [],
+    source: 'Red Hat VEX',
+  });
+  assert.equal(archiveHint(partial, ctx()), null);
+
+  // Suppressed while TMDS is on and kernel support is unloaded or still pending; shown when TMDS is off.
+  assert.equal(archiveHint(c, ctx({ inventory: { data: null, error: null } })), null);
+  const pendingInv = structuredClone(inventory);
+  pendingInv.data.products.rhel9[0].kernels = ['5_14_0_400_1_1_el9_4_x86_64'];
+  pendingInv.data.ksp.products.rhel9[0].kernels = [['5.14.0-400.1.1.el9_4.x86_64', 'default', '20.0.3-35000', false]];
+  assert.equal(archiveHint(c, ctx({ inventory: pendingInv })), null);
+  assert.equal(archiveHint(c, ctx({ tmdsOn: false, inventory: pendingInv })), 'fixed');
+});
+
+test('caseActions tooltips name only the action for regular cases and explain settled archive hints', () => {
+  const regular = caseActions(c);
+  assert.match(regular, /aria-label="Share CVE-2024-1086" title="Share"/);
+  assert.match(regular, /aria-label="Archive CVE-2024-1086" title="Archive"/);
+  assert.match(regular, /aria-label="Delete CVE-2024-1086" title="Delete"/);
+  assert.match(caseActions({ ...c, archived: NOW }), /aria-label="Unarchive CVE-2024-1086" title="Unarchive"/);
+
+  const fixed = caseActions(c, 'fixed');
+  assert.match(fixed, /class="archive-case-action archive-hint-btn fixed"/);
+  assert.match(fixed, /title="All affected OS versions have a fix — archive"/);
+
+  const unaff = caseActions(c, 'unaffected');
+  assert.match(unaff, /class="archive-case-action archive-hint-btn unaffected"/);
+  assert.match(unaff, /title="Not affected on selected OS versions — archive"/);
 });
