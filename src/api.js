@@ -19,7 +19,7 @@ export async function responseError(response) {
     /* Non-JSON error body: keep the HTTP status message. */
   }
   const retry = Number(response.headers?.get?.('Retry-After'));
-  if (response.status === 429 && retry > 0)
+  if (response.status === 429 && retry > 0 && !/try again/i.test(message))
     message += ` Try again in ${retry < 90 ? `${Math.ceil(retry)} s` : `${Math.ceil(retry / 60)} min`}.`;
   const error = Error(message);
   error.status = response.status;

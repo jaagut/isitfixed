@@ -81,7 +81,7 @@ class Service:
             if candidate != cve and candidate not in watched and not (lock and lock.locked()):
                 self.cache.delete(candidate)
                 return
-        raise HTTPException(429, "Cache capacity reached. Try again later.", headers={"Retry-After": "60"})
+        raise HTTPException(429, "Cache capacity reached.", headers={"Retry-After": "60"})
 
     def paused(self, source):
         return self.breaker.retry_after(source) is not None
@@ -534,7 +534,7 @@ def create_app(db_path=None, *, providers=None, clock=time.time, background=True
             budget = f"{budget}-global"
         if wait:
             rejected(budget)
-            raise HTTPException(429, detail.format(wait=wait), headers={"Retry-After": str(wait)})
+            raise HTTPException(429, detail, headers={"Retry-After": str(wait)})
 
     def lookup(request, cve, families, refresh):
         if not families <= FAMILIES:
@@ -546,7 +546,7 @@ def create_app(db_path=None, *, providers=None, clock=time.time, background=True
                 request,
                 "lookups",
                 settings.rate_limit_lookups,
-                "Too many new lookups. Try again in {wait} seconds.",
+                "Too many new lookups.",
                 settings.rate_limit_lookups_global,
             )
 
@@ -607,7 +607,7 @@ def create_app(db_path=None, *, providers=None, clock=time.time, background=True
 
     @app.put("/api/workspaces/{workspace}/watches")
     async def watches(request: Request, body: Watchlist, workspace: str = APIPath(pattern=r"^[a-f0-9-]{36}$")):
-        limit(request, "watches", settings.rate_limit_watches, "Too many watch updates. Try again in {wait} seconds.")
+        limit(request, "watches", settings.rate_limit_watches, "Too many watch updates.")
         entries = {entry.id: entry.model_dump() for entry in body.cases}
         service = app.state.service
         limits = {

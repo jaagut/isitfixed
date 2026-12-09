@@ -366,7 +366,7 @@ def test_api_request_budget_returns_429_with_retry_after(setup):
         assert [client.get("/api/config").status_code for _ in range(4)] == [200, 200, 200, 429]
         response = client.get("/api/config")
         assert response.status_code == 429 and int(response.headers["retry-after"]) >= 1
-        assert "Too many requests" in response.json()["detail"]
+        assert response.json()["detail"] == "Too many requests."
         assert client.get("/api/health").status_code == 200  # Health checks are never limited.
         assert client.get("/").status_code == 200  # Static files are not limited.
         assert client.app.state.stats.totals(1)["ratelimited.requests"] == 2
@@ -381,6 +381,7 @@ def test_only_uncached_lookups_use_the_lookup_budget(setup):
         assert client.get("/api/cves/CVE-2026-0002?families=").status_code == 200
         response = client.get("/api/cves/CVE-2026-0003/stream?families=")
         assert response.status_code == 429 and response.headers["retry-after"]
+        assert response.json()["detail"] == "Too many new lookups."
         assert client.app.state.stats.totals(1)["ratelimited.lookups"] == 1
     with TestClient(make_app(path, providers, clock, rate_limit_lookups=10, rate_limit_lookups_global=1)) as client:
         assert client.get("/api/cves/CVE-2026-0004?families=").status_code == 200
@@ -392,8 +393,10 @@ def test_watch_sync_budget(setup):
     clock, providers, path = setup
     with TestClient(make_app(path, providers, clock, rate_limit_watches=2)) as client:
         url = f"/api/workspaces/{WORKSPACE}/watches"
-        codes = [client.put(url, json={"cases": []}).status_code for _ in range(3)]
-        assert codes == [200, 200, 429]
+        responses = [client.put(url, json={"cases": []}) for _ in range(3)]
+        assert [r.status_code for r in responses] == [200, 200, 429]
+        assert responses[2].json()["detail"] == "Too many watch updates."
+        assert int(responses[2].headers["retry-after"]) >= 1
 
 
 # Watch limits, workspace expiry and schema migration
@@ -419,6 +422,7 @@ def test_watch_limits(setup):
             f"/api/workspaces/{WORKSPACE}/watches", json={"cases": [*cases[:2], {"id": "CVE-2026-3000"}]}
         )
         assert response.status_code == 429 and response.headers["retry-after"] == "3600"
+        assert response.json()["detail"] == "Watch capacity reached."
         # Replacing a CVE with one that another workspace already watches keeps the distinct count.
         response = client.put(f"/api/workspaces/{WORKSPACE}/watches", json={"cases": [cases[0], more[0]]})
         assert response.status_code == 200
