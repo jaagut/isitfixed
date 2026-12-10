@@ -443,7 +443,7 @@ function renderSidebar() {
   const expanded = archivedOpen || Boolean(q);
   archive.hidden = !archived.length;
   if (archived.length && !archive.firstElementChild) {
-    archive.innerHTML = `<button type="button" class="archive-toggle">${icons.chevron}Archived <span></span></button><div class="archived-entries collapsible animate"></div>`;
+    archive.innerHTML = `<button type="button" class="archive-toggle">${icons.chevron}Archived cases <span></span></button><div class="archived-entries collapsible animate"></div>`;
   }
   if (archive.firstElementChild) {
     archive.firstElementChild.setAttribute('aria-expanded', String(expanded));
