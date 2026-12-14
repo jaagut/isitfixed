@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Frontend: minified, content-hashed bundles in /build/dist (scripts/build.mjs).
-FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS frontend
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS frontend
 WORKDIR /build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # The pnpm version lives in package.json devDependencies, where Dependabot updates it.
@@ -14,7 +14,7 @@ COPY assets assets
 RUN pnpm run build
 
 # Runtime: FastAPI backend serving the built frontend.
-FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+FROM python:3.15.3-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 LABEL org.opencontainers.image.title="Is It Fixed" \
       org.opencontainers.image.description="A compact CVE case workspace with a FastAPI vendor-data cache" \
       org.opencontainers.image.source="https://github.com/jaagut/isitfixed" \
