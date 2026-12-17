@@ -438,6 +438,9 @@ function renderSidebar() {
   const openCases = state.cases.filter((c) => !c.archived).length;
   $('#case-count').textContent = openCases;
   $('#cases-toggle-count').textContent = openCases;
+  const order = $('#case-order');
+  order.textContent = q ? 'Best match first' : 'Recently added or changed first';
+  order.hidden = !open.length;
   renderSidebarEntries($('#case-list'), open, q ? 'No matching open cases.' : 'No open cases.');
   const archive = $('#archived-list');
   const expanded = archivedOpen || Boolean(q);

@@ -1009,6 +1009,12 @@ span.product-name {
   overflow-y: auto;
   flex: 1;
 }
+.sidebar-hint {
+  margin: -6px 0 0;
+  padding: 0 8px 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
 .sidebar-empty {
   font-size: 12px;
   color: var(--text-muted);
@@ -3703,6 +3709,9 @@ dialog:not([open]) {
   #sidebar-resize,
   .sidebar kbd {
     display: none;
+  }
+  .sidebar-hint {
+    margin-top: 10px;
   }
   #sidebar-case-entry {
     grid-column: 1 / -1;
