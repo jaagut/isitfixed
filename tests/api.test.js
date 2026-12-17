@@ -111,6 +111,23 @@ test('server config: defaults when unavailable, strict types, https-only source 
   assert.equal(normalizeConfig({}).tmds, true);
 });
 
+test('a case stream that ends without a complete result fails with a short message', async () => {
+  const { streamCase } = await import('../src/api.js');
+  const original = globalThis.fetch;
+  try {
+    const first = JSON.stringify({ id: 'CVE-2026-98432', vendorData: { id: 'CVE-2026-98432', sources: {} } });
+    for (const body of ['', '\n', first.slice(0, 30)]) {
+      globalThis.fetch = async () => new Response(body);
+      await assert.rejects(
+        () => streamCase('CVE-2026-98432', [], false, () => {}),
+        /^Error: CVE API response ended early\. Try again later\.$/,
+      );
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test('API errors use the detail text; 429 says when to retry', async () => {
   const { streamCase } = await import('../src/api.js');
   const original = globalThis.fetch;

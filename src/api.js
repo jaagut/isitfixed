@@ -9,6 +9,7 @@ const families = (products) =>
 const url = (path) => `${API_BASE.replace(/\/$/, '')}${path}`;
 const OFFLINE =
   'CVE API unavailable. Check your connection or backend configuration. Saved evidence is still available.';
+const CUT_OFF = 'CVE API response ended early. Try again later.';
 // User-facing error for a failed response: the API's `detail`, plus when to retry after a 429.
 export async function responseError(response) {
   let message = `CVE API returned HTTP ${response.status}.`;
@@ -118,7 +119,12 @@ export async function streamCase(id, products, force, onArea) {
     latest;
   const consume = (line) => {
     if (!line.trim()) return;
-    const data = JSON.parse(line);
+    let data;
+    try {
+      data = JSON.parse(line);
+    } catch {
+      throw Error(CUT_OFF);
+    }
     if (data.failed) throw Error(data.error);
     if (data.id !== id || data.vendorData?.id !== id) throw Error('Mismatched case data');
     latest = data;
@@ -134,6 +140,7 @@ export async function streamCase(id, products, force, onArea) {
       if (done) break;
     }
     if (buffer.trim()) consume(buffer);
+    if (!latest) throw Error(CUT_OFF);
     return latest;
   } finally {
     await reader.cancel();
