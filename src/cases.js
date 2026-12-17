@@ -17,6 +17,17 @@ export function markCaseRead(state, id) {
   if (c) c.hasUpdate = false;
   state.activity.filter((a) => a.id === id).forEach((a) => (a.unread = false));
 }
+// Deleting returns what undoing needs: the case and its place in the list.
+export function removeCase(state, id) {
+  const index = state.cases.findIndex((c) => c.id === id);
+  return index < 0 ? null : { c: state.cases.splice(index, 1)[0], index };
+}
+// Puts a deleted case back where it was, unless a case with that ID was added since.
+export function reinsertCase(state, { c, index }) {
+  if (state.cases.some((x) => x.id === c.id)) return false;
+  state.cases.splice(Math.min(index, state.cases.length), 0, c);
+  return true;
+}
 export function sortedCases(state) {
   const latest = (c) =>
     Math.max(c.updatedAt || 0, c.created || 0, ...state.activity.filter((a) => a.id === c.id).map((a) => a.time || 0));

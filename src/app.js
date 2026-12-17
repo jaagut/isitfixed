@@ -1,7 +1,16 @@
 // Is It Fixed app: state, routing, refreshes, notifications and event wiring.
 // Rendering lives in src/render/*; matching and change detection are pure
 // modules (tmds.js, changes.js, rows.js, sources.js).
-import { hasCaseUpdate, recordUpdate, markCaseRead, sortedCases, recheckDelay, recheckDue } from './cases.js';
+import {
+  hasCaseUpdate,
+  recordUpdate,
+  markCaseRead,
+  removeCase,
+  reinsertCase,
+  sortedCases,
+  recheckDelay,
+  recheckDue,
+} from './cases.js';
 import {
   streamCase,
   syncWatches,
@@ -61,7 +70,8 @@ let state = loaded.state,
   archivedOpen = false,
   homeFilter = null,
   storageFailed = false,
-  persistenceRequested = false;
+  persistenceRequested = false,
+  undoable = null;
 const busy = new Set(),
   groupOverride = new Map(),
   inventory = { data: null, error: null },
@@ -333,14 +343,38 @@ function caseAction(e) {
       const target = (nextId && $(`.home-case[data-case="${nextId}"]`)) || $('.home-case') || caseInput;
       target.focus();
     }
-  } else if (confirm(`Delete ${id}?`)) {
-    state.cases = state.cases.filter((x) => x.id !== id);
-    if (active === id) active = null;
+  } else if (confirm(`Delete ${id}?`)) deleteCase(id);
+  return true;
+}
+function deleteCase(id) {
+  const removed = removeCase(state, id),
+    wasActive = active === id;
+  if (!removed) return;
+  if (wasActive) active = null;
+  save();
+  render();
+  syncWatchlist();
+  offerUndo(`${id} deleted.`, () => {
+    // An archived case counts only against the total limit.
+    const full = removed.c.archived ? state.cases.length >= MAX_CASES && capacityMessage() : capacityMessage();
+    if (full) return toast(full);
+    if (!reinsertCase(state, removed)) return;
+    if (wasActive) active = id;
     save();
     render();
     syncWatchlist();
-  }
-  return true;
+    toast(`${id} restored.`);
+  });
+}
+// Archiving, restoring and deleting can be undone once, with the toast's button or Ctrl/Cmd+Z.
+function offerUndo(message, run) {
+  undoable = run;
+  toast(message, { label: 'Undo', run: undo });
+}
+function undo() {
+  const run = undoable;
+  undoable = null;
+  run?.();
 }
 
 // Sidebar
@@ -454,7 +488,8 @@ function renderSidebar() {
   }
   updateSidebarCheckTimes();
 }
-function setArchived(c, archived) {
+// `undoing` skips the Undo offer, so undoing twice does not redo.
+function setArchived(c, archived, undoing = false) {
   const full = !archived && capacityMessage(true);
   if (full) {
     toast(full);
@@ -468,7 +503,15 @@ function setArchived(c, archived) {
   save();
   syncWatchlist();
   render();
-  toast(archived ? `${c.id} archived. It is no longer checked for updates.` : `${c.id} restored to your cases.`);
+  const message = archived
+    ? `${c.id} archived. It is no longer checked for updates.`
+    : `${c.id} restored to your cases.`;
+  if (undoing) toast(message);
+  else
+    offerUndo(message, () => {
+      const current = state.cases.find((x) => x.id === c.id);
+      if (current && Boolean(current.archived) === archived) setArchived(current, !archived, true);
+    });
   if (!archived) refresh(c);
 }
 
@@ -784,6 +827,7 @@ const settings = setupSettings({
     if (busy.size) throw Error('Wait for running refreshes to finish before restoring.');
     state = restoredState(next, state);
     active = null;
+    undoable = null;
     applyTheme();
     save();
     syncWatchlist().then(catchUp);
@@ -862,6 +906,7 @@ $('#notify-allow').onclick = () => {
 
 // Global controls
 $('#search-chord').textContent = searchChord;
+$('#undo-chord').textContent = applePlatform ? '⌘Z' : 'Ctrl+Z';
 $('#search').title = `Search your cases (S or ${searchChord})`;
 caseInput.title = 'Open a case (/)';
 caseInput.setAttribute('aria-keyshortcuts', '/');
@@ -1088,6 +1133,12 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     $('#search').focus();
     $('#search').select();
+    return;
+  }
+  // The case field often holds focus after an action; while it is empty there is no text edit to undo.
+  if (key === 'z' && mod && !e.shiftKey && undoable && !(typing && document.activeElement.value !== '')) {
+    e.preventDefault();
+    undo();
     return;
   }
   if (key === '/' && !mod && !typing) {
