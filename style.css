@@ -604,6 +604,15 @@ select:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
+/* These sit flush inside containers that clip overflow, which would cut an outer ring. */
+.case-item:focus-visible,
+.archive-toggle:focus-visible,
+.chooser-toggle:focus-visible,
+.description > summary:focus-visible,
+.os-group > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 input:focus,
 textarea:focus {
   outline: 2px solid var(--focus);
