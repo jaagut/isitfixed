@@ -42,6 +42,7 @@ import {
 import { renderCase } from './render/case.js';
 import { renderHome } from './render/home.js';
 import { setupSettings, toggleAllVersions } from './settings.js';
+import { rowPositions, slideRows } from './motion.js';
 import { MAX_DISMISSED } from './discovery.js';
 
 const $ = (s) => document.querySelector(s);
@@ -428,7 +429,10 @@ function updateSidebarCheckTimes() {
     if (time.textContent !== text) time.textContent = text;
   }
 }
+const sidebarRows = () => document.querySelectorAll('.sidebar .case-entry');
+let sidebarRendered = false;
 function renderSidebar() {
+  const before = reducedMotion() ? null : rowPositions(sidebarRows());
   const q = $('#search').value.trim().toLowerCase();
   const cases = sortedCases(state)
     .filter((c) => safely(() => matchesCase(c, q), false))
@@ -453,6 +457,8 @@ function renderSidebar() {
     renderSidebarEntries(entries, expanded ? archived : []);
   }
   updateSidebarCheckTimes();
+  if (before) slideRows(sidebarRows(), before, { fadeIn: sidebarRendered });
+  sidebarRendered = true;
 }
 function setArchived(c, archived) {
   const full = !archived && capacityMessage(true);
