@@ -9,6 +9,7 @@ const families = (products) =>
 const url = (path) => `${API_BASE.replace(/\/$/, '')}${path}`;
 const OFFLINE =
   'CVE API unavailable. Check your connection or backend configuration. Saved evidence is still available.';
+const INCOMPLETE = 'CVE API response was incomplete. Try again later.';
 // User-facing error for a failed response: the API's `detail`, plus when to retry after a 429.
 export async function responseError(response) {
   let message = `CVE API returned HTTP ${response.status}.`;
@@ -118,7 +119,12 @@ export async function streamCase(id, products, force, onArea) {
     latest;
   const consume = (line) => {
     if (!line.trim()) return;
-    const data = JSON.parse(line);
+    let data;
+    try {
+      data = JSON.parse(line);
+    } catch {
+      throw Error(INCOMPLETE);
+    }
     if (data.failed) throw Error(data.error);
     if (data.id !== id || data.vendorData?.id !== id) throw Error('Mismatched case data');
     latest = data;
@@ -126,7 +132,10 @@ export async function streamCase(id, products, force, onArea) {
   };
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      // A connection that drops mid-body or the request timeout rejects here with browser-specific text.
+      const { value, done } = await reader.read().catch(() => {
+        throw Error(INCOMPLETE);
+      });
       buffer += decoder.decode(value, { stream: !done });
       const lines = buffer.split('\n');
       buffer = lines.pop();
@@ -134,9 +143,11 @@ export async function streamCase(id, products, force, onArea) {
       if (done) break;
     }
     if (buffer.trim()) consume(buffer);
+    if (!latest) throw Error(INCOMPLETE);
     return latest;
   } finally {
-    await reader.cancel();
+    // Cancelling a stream that already failed rejects with that failure again.
+    await reader.cancel().catch(() => {});
   }
 }
 
