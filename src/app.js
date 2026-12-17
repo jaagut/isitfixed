@@ -359,10 +359,14 @@ function deleteCase(id) {
     const full = removed.c.archived ? state.cases.length >= MAX_CASES && capacityMessage() : capacityMessage();
     if (full) return toast(full);
     if (!reinsertCase(state, removed)) return;
+    // The default OS selection may have changed since; a case that follows it takes it over.
+    const followed = followDefaults(state).includes(removed.c);
     if (wasActive) active = id;
     save();
     render();
     syncWatchlist();
+    if (followed && !removed.c.archived) refresh(removed.c);
+    else scheduleRecheck();
     toast(`${id} restored.`);
   });
 }
@@ -495,6 +499,11 @@ function setArchived(c, archived, undoing = false) {
     toast(full);
     return;
   }
+  // Archiving marks the case read; undoing it brings back what was unread.
+  const unread = archived && {
+    hasUpdate: c.hasUpdate,
+    entries: state.activity.filter((a) => a.id === c.id && a.unread),
+  };
   if (archived) {
     c.archived = Date.now();
     markCaseRead(state, c.id);
@@ -510,7 +519,13 @@ function setArchived(c, archived, undoing = false) {
   else
     offerUndo(message, () => {
       const current = state.cases.find((x) => x.id === c.id);
-      if (current && Boolean(current.archived) === archived) setArchived(current, !archived, true);
+      if (!current || Boolean(current.archived) !== archived) return;
+      setArchived(current, !archived, true);
+      if (!unread || current.archived) return;
+      current.hasUpdate = unread.hasUpdate;
+      for (const a of unread.entries) a.unread = true;
+      save();
+      render();
     });
   if (!archived) refresh(c);
 }
