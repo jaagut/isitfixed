@@ -4,6 +4,8 @@ import {
   hasCaseUpdate,
   recordUpdate,
   markCaseRead,
+  removeCase,
+  reinsertCase,
   sortedCases,
   recheckAt,
   recheckDelay,
@@ -78,4 +80,21 @@ test('re-checks fall back to hourly without a usable server schedule or after a 
   assert.equal(recheckAt({ apiChecked: now, cache: { nextRefresh: now - 1 } }), now + hour);
   // The last re-check failed: retry hourly instead of at once.
   assert.equal(recheckAt({ apiChecked: now - hour, attempted: now, cache: { nextRefresh: now - 1000 } }), now + hour);
+});
+
+test('a deleted case goes back to its place unless the ID was added again', () => {
+  const state = { cases: [{ id: 'CVE-2026-1111' }, { id: 'CVE-2026-2222', archived: 5 }, { id: 'CVE-2026-3333' }] };
+  assert.equal(removeCase(state, 'CVE-2026-9999'), null);
+  const removed = removeCase(state, 'CVE-2026-2222');
+  assert.deepEqual(
+    state.cases.map((c) => c.id),
+    ['CVE-2026-1111', 'CVE-2026-3333'],
+  );
+  assert.equal(reinsertCase(state, removed), true);
+  assert.deepEqual(state.cases[1], { id: 'CVE-2026-2222', archived: 5 });
+
+  const again = removeCase(state, 'CVE-2026-3333');
+  state.cases.unshift({ id: 'CVE-2026-3333' });
+  assert.equal(reinsertCase(state, again), false);
+  assert.equal(state.cases.length, 3);
 });
