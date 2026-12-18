@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Frontend: minified, content-hashed bundles in /build/dist (scripts/build.mjs).
-FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS frontend
+FROM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS frontend
 WORKDIR /build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # The pnpm version lives in package.json devDependencies, where Dependabot updates it.
